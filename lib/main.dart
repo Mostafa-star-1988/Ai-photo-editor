@@ -653,14 +653,29 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
       _status = 'جاري تنفيذ أمر الذكاء الاصطناعي...';
     });
     try {
+      String imageSubtype = 'jpeg';
+      String imageExtension = 'jpg';
+      if (imageBytes.length >= 12 &&
+          imageBytes[0] == 0x89 &&
+          imageBytes[1] == 0x50 &&
+          imageBytes[2] == 0x4E &&
+          imageBytes[3] == 0x47) {
+        imageSubtype = 'png';
+        imageExtension = 'png';
+      } else if (imageBytes.length >= 12 &&
+          String.fromCharCodes(imageBytes.sublist(0, 4)) == 'RIFF' &&
+          String.fromCharCodes(imageBytes.sublist(8, 12)) == 'WEBP') {
+        imageSubtype = 'webp';
+        imageExtension = 'webp';
+      }
       final request = http.MultipartRequest('POST', endpoint)
         ..fields['prompt'] = prompt
         ..files.add(
           http.MultipartFile.fromBytes(
             'image',
             imageBytes,
-            filename: 'source-image.jpg',
-            contentType: MediaType('image', 'jpeg'),
+            filename: 'source-image.$imageExtension',
+            contentType: MediaType('image', imageSubtype),
           ),
         );
       final response = await request.send().timeout(const Duration(seconds: 120));

@@ -12,6 +12,7 @@ class SavedDesignProject {
     required this.imageFileName,
     this.layersJson = '[]',
     this.imageLayersJson = '[]',
+    this.layerOrderJson = '[]',
   });
 
   final String id;
@@ -20,6 +21,7 @@ class SavedDesignProject {
   final String imageFileName;
   final String layersJson;
   final String imageLayersJson;
+  final String layerOrderJson;
 
   factory SavedDesignProject.fromJson(Map<String, dynamic> json) {
     return SavedDesignProject(
@@ -29,6 +31,7 @@ class SavedDesignProject {
       imageFileName: json['imageFileName'] as String,
       layersJson: json['layersJson'] as String? ?? '[]',
       imageLayersJson: json['imageLayersJson'] as String? ?? '[]',
+      layerOrderJson: json['layerOrderJson'] as String? ?? '[]',
     );
   }
 
@@ -39,6 +42,7 @@ class SavedDesignProject {
         'imageFileName': imageFileName,
         'layersJson': layersJson,
         'imageLayersJson': imageLayersJson,
+        'layerOrderJson': layerOrderJson,
       };
 }
 
@@ -60,6 +64,7 @@ class ProjectStorage {
     String? existingId,
     String layersJson = '[]',
     String imageLayersJson = '[]',
+    String layerOrderJson = '[]',
   }) async {
     final directory = await _directory();
     final now = DateTime.now();
@@ -80,6 +85,7 @@ class ProjectStorage {
       imageFileName: imageFileName,
       layersJson: layersJson,
       imageLayersJson: imageLayersJson,
+      layerOrderJson: layerOrderJson,
     );
     await metadataFile.writeAsString(
       jsonEncode(project.toJson()),

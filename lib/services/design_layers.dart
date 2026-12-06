@@ -155,6 +155,16 @@ class DesignLayerOrderEntry {
 class LayerComposer {
   LayerComposer._();
 
+  static T? _findById<T>(
+    Iterable<T> items,
+    bool Function(T item) matches,
+  ) {
+    for (final item in items) {
+      if (matches(item)) return item;
+    }
+    return null;
+  }
+
   static Future<Uint8List> compose(
     Uint8List backgroundBytes,
     List<TextDesignLayer> layers, {
@@ -191,7 +201,7 @@ class LayerComposer {
       if (!drawn.add(uniqueKey)) continue;
 
       if (entry.kind == DesignLayerKind.image) {
-        final layer = imageLayers.where((item) => item.id == entry.id).firstOrNull;
+        final layer = _findById(imageLayers, (item) => item.id == entry.id);
         if (layer == null) continue;
         final assetBytes = resolvedAssets[layer.assetKey];
         if (assetBytes == null) continue;
@@ -221,7 +231,7 @@ class LayerComposer {
         assetImage.dispose();
         assetCodec.dispose();
       } else {
-        final layer = layers.where((item) => item.id == entry.id).firstOrNull;
+        final layer = _findById(layers, (item) => item.id == entry.id);
         if (layer == null) continue;
         final colorValue = int.tryParse(
               layer.color.replaceFirst('#', ''),

@@ -942,6 +942,8 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
       if (!contentType.startsWith('image/')) {
         throw Exception('استجابة الخادم يجب أن تكون ملف صورة مباشرًا');
       }
+      // Undo should restore the exact flattened image sent to the AI service.
+      _currentImageBytes = aiInputBytes;
       _setEditedImage(result, 'اكتمل تعديل AI');
       setState(() {
         _textLayers = <TextDesignLayer>[];

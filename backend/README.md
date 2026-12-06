@@ -28,3 +28,18 @@ Image edit: \`POST /image-edit\` as multipart form data with \`prompt\` and \`im
 - Configure HTTPS at the hosting provider. Never commit \`.env\` files or provider credentials.
 - Only use images you have permission to upload. Tell users when their images are sent to a third-party provider.
 - The provider account and any paid usage must be configured and managed by an eligible adult/account owner. Do not put provider credentials in the mobile app.
+
+
+## Container deployment
+
+Build the image from the repository root:
+
+\`\`\`sh
+docker build -f backend/Dockerfile -t ai-studio-backend ./backend
+docker run --rm -p 8080:8080 \
+  -e OPENAI_API_KEY \
+  -e OPENAI_IMAGE_MODEL=gpt-image-1.5 \
+  ai-studio-backend
+\`\`\`
+
+Set \`OPENAI_API_KEY\` as a secret in the hosting provider. Do not put it in the Docker image, source files, mobile app, or Git history. Configure HTTPS and provider-side authentication/quotas before enabling this endpoint for public use. The included in-memory rate limiter is only a basic safeguard and is not shared between multiple server instances.

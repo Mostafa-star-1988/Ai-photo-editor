@@ -108,6 +108,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
   String _currentProjectName = 'تصميم جديد';
   List<TextDesignLayer> _textLayers = <TextDesignLayer>[];
   List<ImageDesignLayer> _imageLayers = <ImageDesignLayer>[];
+  List<DesignLayerOrderEntry> _layerOrder = <DesignLayerOrderEntry>[];
   final List<Uint8List> _undoStack = <Uint8List>[];
   final List<Uint8List> _redoStack = <Uint8List>[];
   bool _busy = false;
@@ -170,6 +171,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
         _currentProjectName = 'تصميم جديد';
         _textLayers = <TextDesignLayer>[];
         _imageLayers = <ImageDesignLayer>[];
+        _layerOrder = <DesignLayerOrderEntry>[];
         _undoStack.clear();
         _redoStack.clear();
         _status = 'تم تحميل الصورة';
@@ -294,6 +296,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
         existingId: _currentProjectId,
         layersJson: LayerComposer.encode(_textLayers),
         imageLayersJson: LayerComposer.encodeImages(_imageLayers),
+        layerOrderJson: LayerComposer.encodeOrder(_effectiveLayerOrder),
       );
       if (!mounted) return;
       setState(() {
@@ -330,6 +333,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
         _currentProjectName = selected.name;
         _textLayers = LayerComposer.decode(selected.layersJson);
         _imageLayers = LayerComposer.decodeImages(selected.imageLayersJson);
+        _layerOrder = LayerComposer.decodeOrder(selected.layerOrderJson);
         _undoStack.clear();
         _redoStack.clear();
         _status = 'تم فتح المشروع: ' + selected.name;
@@ -340,6 +344,41 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  List<DesignLayerOrderEntry> get _effectiveLayerOrder {
+    final order = <DesignLayerOrderEntry>[];
+    final seen = <String>{};
+    for (final entry in _layerOrder) {
+      final exists = entry.kind == DesignLayerKind.text
+          ? _textLayers.any((layer) => layer.id == entry.id)
+          : _imageLayers.any((layer) => layer.id == entry.id);
+      final key = '${entry.kind.name}:${entry.id}';
+      if (exists && seen.add(key)) order.add(entry);
+    }
+    for (final layer in _imageLayers) {
+      final key = 'image:${layer.id}';
+      if (seen.add(key)) {
+        order.add(DesignLayerOrderEntry(kind: DesignLayerKind.image, id: layer.id));
+      }
+    }
+    for (final layer in _textLayers) {
+      final key = 'text:${layer.id}';
+      if (seen.add(key)) {
+        order.add(DesignLayerOrderEntry(kind: DesignLayerKind.text, id: layer.id));
+      }
+    }
+    return order;
+  }
+
+  void _moveLayerOrder(DesignLayerKind kind, String id, int direction) {
+    final order = _effectiveLayerOrder;
+    final index = order.indexWhere((entry) => entry.kind == kind && entry.id == id);
+    final next = index + direction;
+    if (index < 0 || next < 0 || next >= order.length) return;
+    final item = order.removeAt(index);
+    order.insert(next, item);
+    setState(() => _layerOrder = order);
   }
 
   Future<void> _addTextLayer({TextDesignLayer? existing}) async {
@@ -434,6 +473,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
         _textLayers[index] = result;
       } else {
         _textLayers = [..._textLayers, result];
+        _layerOrder = [..._effectiveLayerOrder, DesignLayerOrderEntry(kind: DesignLayerKind.text, id: result.id)];
       }
       _status = 'تم تحديث طبقات التصميم';
     });
@@ -468,6 +508,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
     );
     setState(() {
       _imageLayers = [..._imageLayers, layer];
+      _layerOrder = [..._effectiveLayerOrder, DesignLayerOrderEntry(kind: DesignLayerKind.image, id: layer.id)];
       _status = 'تمت إضافة طبقة صورة';
     });
   }
@@ -531,30 +572,6 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
           .map((item) => item.id == updated.id ? updated : item)
           .toList();
       _status = 'تم تحديث خصائص طبقة الصورة';
-    });
-  }
-
-  void _moveTextLayerOrder(String id, int direction) {
-    final index = _textLayers.indexWhere((layer) => layer.id == id);
-    final next = index + direction;
-    if (index < 0 || next < 0 || next >= _textLayers.length) return;
-    setState(() {
-      final items = [..._textLayers];
-      final item = items.removeAt(index);
-      items.insert(next, item);
-      _textLayers = items;
-    });
-  }
-
-  void _moveImageLayerOrder(String id, int direction) {
-    final index = _imageLayers.indexWhere((layer) => layer.id == id);
-    final next = index + direction;
-    if (index < 0 || next < 0 || next >= _imageLayers.length) return;
-    setState(() {
-      final items = [..._imageLayers];
-      final item = items.removeAt(index);
-      items.insert(next, item);
-      _imageLayers = items;
     });
   }
 
@@ -630,12 +647,12 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
                       IconButton(
                         tooltip: 'رفع الطبقة',
                         icon: const Icon(Icons.arrow_upward_rounded),
-                        onPressed: () => _moveTextLayerOrder(layer.id, 1),
+                        onPressed: () =>_moveLayerOrder(DesignLayerKind.text, layer.id, 1),
                       ),
                       IconButton(
                         tooltip: 'خفض الطبقة',
                         icon: const Icon(Icons.arrow_downward_rounded),
-                        onPressed: () => _moveTextLayerOrder(layer.id, -1),
+                        onPressed: () =>_moveLayerOrder(DesignLayerKind.text, layer.id, -1),
                       ),
                       IconButton(
                         icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
@@ -662,12 +679,12 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
                     IconButton(
                       tooltip: 'رفع الطبقة',
                       icon: const Icon(Icons.arrow_upward_rounded),
-                      onPressed: () => _moveImageLayerOrder(layer.id, 1),
+                      onPressed: () =>_moveLayerOrder(DesignLayerKind.image, layer.id, 1),
                     ),
                     IconButton(
                       tooltip: 'خفض الطبقة',
                       icon: const Icon(Icons.arrow_downward_rounded),
-                      onPressed: () => _moveImageLayerOrder(layer.id, -1),
+                      onPressed: () =>_moveLayerOrder(DesignLayerKind.image, layer.id, -1),
                     ),
                     IconButton(
                       icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
@@ -696,7 +713,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
     }
     setState(() => _saving = true);
     try {
-      final exportBytes = await LayerComposer.compose(bytes, _textLayers, imageLayers: _imageLayers);
+      final exportBytes = await LayerComposer.compose(bytes, _textLayers, imageLayers: _imageLayers, layerOrder: _effectiveLayerOrder);
       await Gal.putImageBytes(
         exportBytes,
         name: 'AI_Studio_' + DateTime.now().millisecondsSinceEpoch.toString(),
@@ -857,6 +874,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
         imageBytes,
         _textLayers,
         imageLayers: _imageLayers,
+        layerOrder: _effectiveLayerOrder,
       );
       String imageSubtype = 'jpeg';
       String imageExtension = 'jpg';
@@ -902,6 +920,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
       setState(() {
         _textLayers = <TextDesignLayer>[];
         _imageLayers = <ImageDesignLayer>[];
+        _layerOrder = <DesignLayerOrderEntry>[];
       });
       _promptController.clear();
       _message('تم تنفيذ التعديل واستلام الصورة الجديدة');

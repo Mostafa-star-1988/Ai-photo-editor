@@ -908,6 +908,30 @@ class _ImageAdjustmentsScreenState extends State<ImageAdjustmentsScreen> {
     );
   }
 
+  List<double> _previewColorMatrix() {
+    final s = _saturation;
+    final c = _contrast;
+    final offset = 128 * (1 - c) + (_brightness - 1) * 255;
+    return <double>[
+      (0.213 + 0.787 * s) * c,
+      (0.715 - 0.715 * s) * c,
+      (0.072 - 0.072 * s) * c,
+      0,
+      offset,
+      (0.213 - 0.213 * s) * c,
+      (0.715 + 0.285 * s) * c,
+      (0.072 - 0.072 * s) * c,
+      0,
+      offset,
+      (0.213 - 0.213 * s) * c,
+      (0.715 - 0.715 * s) * c,
+      (0.072 + 0.928 * s) * c,
+      0,
+      offset,
+      0, 0, 0, 1, 0,
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -930,7 +954,10 @@ class _ImageAdjustmentsScreenState extends State<ImageAdjustmentsScreen> {
                     width: double.infinity,
                     color: const Color(0xFF201D2B),
                     alignment: Alignment.center,
-                    child: Image.memory(widget.imageBytes, fit: BoxFit.contain),
+                    child: ColorFiltered(
+                      colorFilter: ColorFilter.matrix(_previewColorMatrix()),
+                      child: Image.memory(widget.imageBytes, fit: BoxFit.contain),
+                    ),
                   ),
                 ),
               ),

@@ -9,6 +9,7 @@ import 'package:gal/gal.dart';
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:image/image.dart' as img;
 import 'package:pro_image_editor/pro_image_editor.dart';
 import 'services/project_storage.dart';
 import 'services/image_processor.dart';
@@ -108,6 +109,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
   String _currentProjectName = 'تصميم جديد';
   List<TextDesignLayer> _textLayers = <TextDesignLayer>[];
   List<ImageDesignLayer> _imageLayers = <ImageDesignLayer>[];
+  List<DesignLayerOrderEntry> _layerOrder = <DesignLayerOrderEntry>[];
   final List<Uint8List> _undoStack = <Uint8List>[];
   final List<Uint8List> _redoStack = <Uint8List>[];
   bool _busy = false;
@@ -170,6 +172,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
         _currentProjectName = 'تصميم جديد';
         _textLayers = <TextDesignLayer>[];
         _imageLayers = <ImageDesignLayer>[];
+        _layerOrder = <DesignLayerOrderEntry>[];
         _undoStack.clear();
         _redoStack.clear();
         _status = 'تم تحميل الصورة';
@@ -294,6 +297,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
         existingId: _currentProjectId,
         layersJson: LayerComposer.encode(_textLayers),
         imageLayersJson: LayerComposer.encodeImages(_imageLayers),
+        layerOrderJson: LayerComposer.encodeOrder(_effectiveLayerOrder),
       );
       if (!mounted) return;
       setState(() {
@@ -330,6 +334,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
         _currentProjectName = selected.name;
         _textLayers = LayerComposer.decode(selected.layersJson);
         _imageLayers = LayerComposer.decodeImages(selected.imageLayersJson);
+        _layerOrder = LayerComposer.decodeOrder(selected.layerOrderJson);
         _undoStack.clear();
         _redoStack.clear();
         _status = 'تم فتح المشروع: ' + selected.name;
@@ -342,10 +347,46 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
     }
   }
 
+  List<DesignLayerOrderEntry> get _effectiveLayerOrder {
+    final order = <DesignLayerOrderEntry>[];
+    final seen = <String>{};
+    for (final entry in _layerOrder) {
+      final exists = entry.kind == DesignLayerKind.text
+          ? _textLayers.any((layer) => layer.id == entry.id)
+          : _imageLayers.any((layer) => layer.id == entry.id);
+      final key = '${entry.kind.name}:${entry.id}';
+      if (exists && seen.add(key)) order.add(entry);
+    }
+    for (final layer in _imageLayers) {
+      final key = 'image:${layer.id}';
+      if (seen.add(key)) {
+        order.add(DesignLayerOrderEntry(kind: DesignLayerKind.image, id: layer.id));
+      }
+    }
+    for (final layer in _textLayers) {
+      final key = 'text:${layer.id}';
+      if (seen.add(key)) {
+        order.add(DesignLayerOrderEntry(kind: DesignLayerKind.text, id: layer.id));
+      }
+    }
+    return order;
+  }
+
+  void _moveLayerOrder(DesignLayerKind kind, String id, int direction) {
+    final order = _effectiveLayerOrder;
+    final index = order.indexWhere((entry) => entry.kind == kind && entry.id == id);
+    final next = index + direction;
+    if (index < 0 || next < 0 || next >= order.length) return;
+    final item = order.removeAt(index);
+    order.insert(next, item);
+    setState(() => _layerOrder = order);
+  }
+
   Future<void> _addTextLayer({TextDesignLayer? existing}) async {
     final textController = TextEditingController(text: existing?.text ?? 'اكتب نصك هنا');
     double fontSize = existing?.fontSize ?? 42;
     String colorHex = existing?.color ?? '#FFFFFFFF';
+    double rotation = existing?.rotation ?? 0;
     final result = await showDialog<TextDesignLayer>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
@@ -376,6 +417,13 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
                     ),
                     Text(fontSize.round().toString()),
                   ],
+                ),
+                Text('دوران النص: ${(rotation * 180 / 3.141592653589793).round()}°'),
+                Slider(
+                  value: rotation.clamp(-3.141592653589793, 3.141592653589793).toDouble(),
+                  min: -3.141592653589793,
+                  max: 3.141592653589793,
+                  onChanged: (value) => setDialogState(() => rotation = value),
                 ),
                 Wrap(
                   spacing: 10,
@@ -417,6 +465,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
                     fontSize: fontSize,
                     color: colorHex,
                     bold: existing?.bold ?? true,
+                    rotation: rotation,
                   ),
                 );
               },
@@ -434,6 +483,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
         _textLayers[index] = result;
       } else {
         _textLayers = [..._textLayers, result];
+        _layerOrder = [..._effectiveLayerOrder, DesignLayerOrderEntry(kind: DesignLayerKind.text, id: result.id)];
       }
       _status = 'تم تحديث طبقات التصميم';
     });
@@ -445,8 +495,8 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
       _textLayers = _textLayers.map((layer) {
         if (layer.id != id) return layer;
         return layer.copyWith(
-          x: (layer.x + dx / canvasSize.width).clamp(0.0, 0.88),
-          y: (layer.y + dy / canvasSize.height).clamp(0.0, 0.94),
+          x: (layer.x + dx / canvasSize.width).clamp(0.0, 0.88).toDouble(),
+          y: (layer.y + dy / canvasSize.height).clamp(0.0, 0.94).toDouble(),
         );
       }).toList();
     });
@@ -468,7 +518,70 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
     );
     setState(() {
       _imageLayers = [..._imageLayers, layer];
+      _layerOrder = [..._effectiveLayerOrder, DesignLayerOrderEntry(kind: DesignLayerKind.image, id: layer.id)];
       _status = 'تمت إضافة طبقة صورة';
+    });
+  }
+
+  Future<void> _editImageLayer(ImageDesignLayer layer) async {
+    double width = layer.width;
+    double height = layer.height;
+    double rotation = layer.rotation;
+    final updated = await showDialog<ImageDesignLayer>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('خصائص طبقة الصورة'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('العرض: ${(width * 100).round()}%'),
+                Slider(
+                  value: width.clamp(0.08, 1.0).toDouble(),
+                  min: 0.08,
+                  max: 1,
+                  onChanged: (value) => setDialogState(() => width = value),
+                ),
+                Text('الارتفاع: ${(height * 100).round()}%'),
+                Slider(
+                  value: height.clamp(0.08, 1.0).toDouble(),
+                  min: 0.08,
+                  max: 1,
+                  onChanged: (value) => setDialogState(() => height = value),
+                ),
+                Text('الدوران: ${(rotation * 180 / 3.141592653589793).round()}°'),
+                Slider(
+                  value: rotation.clamp(-3.141592653589793, 3.141592653589793).toDouble(),
+                  min: -3.141592653589793,
+                  max: 3.141592653589793,
+                  onChanged: (value) => setDialogState(() => rotation = value),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('إلغاء'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(
+                dialogContext,
+                layer.copyWith(width: width, height: height, rotation: rotation),
+              ),
+              child: const Text('تطبيق'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (updated == null || !mounted) return;
+    setState(() {
+      _imageLayers = _imageLayers
+          .map((item) => item.id == updated.id ? updated : item)
+          .toList();
+      _status = 'تم تحديث خصائص طبقة الصورة';
     });
   }
 
@@ -478,8 +591,8 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
       _imageLayers = _imageLayers.map((layer) {
         if (layer.id != id) return layer;
         return layer.copyWith(
-          x: (layer.x + dx / canvasSize.width).clamp(0.0, 0.88),
-          y: (layer.y + dy / canvasSize.height).clamp(0.0, 0.94),
+          x: (layer.x + dx / canvasSize.width).clamp(0.0, 0.88).toDouble(),
+          y: (layer.y + dy / canvasSize.height).clamp(0.0, 0.94).toDouble(),
         );
       }).toList();
     });
@@ -538,26 +651,76 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
                     Navigator.pop(sheetContext);
                     _addTextLayer(existing: layer);
                   },
-                  trailing: IconButton(
-                    icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
-                    onPressed: () {
-                      setState(() => _textLayers = _textLayers.where((item) => item.id != layer.id).toList());
-                      Navigator.pop(sheetContext);
-                      _manageLayers();
-                    },
+                  trailing: Wrap(
+                    spacing: 0,
+                    children: [
+                      IconButton(
+                        tooltip: 'رفع الطبقة',
+                        icon: const Icon(Icons.arrow_upward_rounded),
+                        onPressed: () {
+                          _moveLayerOrder(DesignLayerKind.text, layer.id, 1);
+                          Navigator.pop(sheetContext);
+                          _manageLayers();
+                        },
+                      ),
+                      IconButton(
+                        tooltip: 'خفض الطبقة',
+                        icon: const Icon(Icons.arrow_downward_rounded),
+                        onPressed: () {
+                          _moveLayerOrder(DesignLayerKind.text, layer.id, -1);
+                          Navigator.pop(sheetContext);
+                          _manageLayers();
+                        },
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
+                        onPressed: () {
+                          setState(() => _textLayers = _textLayers.where((item) => item.id != layer.id).toList());
+                          Navigator.pop(sheetContext);
+                          _manageLayers();
+                        },
+                      ),
+                    ],
                   ),
                 )),
               ..._imageLayers.map((layer) => ListTile(
                 leading: const Icon(Icons.image_outlined),
                 title: const Text('طبقة صورة'),
-                subtitle: Text('العرض: ${(layer.width * 100).round()}%'),
-                trailing: IconButton(
-                  icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
-                  onPressed: () {
-                    setState(() => _imageLayers = _imageLayers.where((item) => item.id != layer.id).toList());
-                    Navigator.pop(sheetContext);
-                    _manageLayers();
-                  },
+                subtitle: Text('العرض: ${(layer.width * 100).round()}% • اضغط لتغيير الحجم والدوران'),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  _editImageLayer(layer);
+                },
+                trailing: Wrap(
+                  spacing: 0,
+                  children: [
+                    IconButton(
+                      tooltip: 'رفع الطبقة',
+                      icon: const Icon(Icons.arrow_upward_rounded),
+                      onPressed: () {
+                        _moveLayerOrder(DesignLayerKind.image, layer.id, 1);
+                        Navigator.pop(sheetContext);
+                        _manageLayers();
+                      },
+                    ),
+                    IconButton(
+                      tooltip: 'خفض الطبقة',
+                      icon: const Icon(Icons.arrow_downward_rounded),
+                      onPressed: () {
+                        _moveLayerOrder(DesignLayerKind.image, layer.id, -1);
+                        Navigator.pop(sheetContext);
+                        _manageLayers();
+                      },
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
+                      onPressed: () {
+                        setState(() => _imageLayers = _imageLayers.where((item) => item.id != layer.id).toList());
+                        Navigator.pop(sheetContext);
+                        _manageLayers();
+                      },
+                    ),
+                  ],
                 ),
               )),
               const SizedBox(height: 10),
@@ -576,7 +739,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
     }
     setState(() => _saving = true);
     try {
-      final exportBytes = await LayerComposer.compose(bytes, _textLayers, imageLayers: _imageLayers);
+      final exportBytes = await LayerComposer.compose(bytes, _textLayers, imageLayers: _imageLayers, layerOrder: _effectiveLayerOrder);
       await Gal.putImageBytes(
         exportBytes,
         name: 'AI_Studio_' + DateTime.now().millisecondsSinceEpoch.toString(),
@@ -737,6 +900,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
         imageBytes,
         _textLayers,
         imageLayers: _imageLayers,
+        layerOrder: _effectiveLayerOrder,
       );
       String imageSubtype = 'jpeg';
       String imageExtension = 'jpg';
@@ -778,10 +942,13 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
       if (!contentType.startsWith('image/')) {
         throw Exception('استجابة الخادم يجب أن تكون ملف صورة مباشرًا');
       }
+      // Undo should restore the exact flattened image sent to the AI service.
+      _currentImageBytes = aiInputBytes;
       _setEditedImage(result, 'اكتمل تعديل AI');
       setState(() {
         _textLayers = <TextDesignLayer>[];
         _imageLayers = <ImageDesignLayer>[];
+        _layerOrder = <DesignLayerOrderEntry>[];
       });
       _promptController.clear();
       _message('تم تنفيذ التعديل واستلام الصورة الجديدة');
@@ -875,6 +1042,8 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
                 _currentProjectId = null;
                 _currentProjectName = preset.title;
                 _textLayers = <TextDesignLayer>[];
+                _imageLayers = <ImageDesignLayer>[];
+                _layerOrder = <DesignLayerOrderEntry>[];
                 _status = 'قالب جديد: ' + preset.title;
               });
               _message('تم إنشاء القالب. افتح المحرر لتغيير النصوص وإضافة الصور.');
@@ -982,6 +1151,86 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
         ),
       );
 
+  Widget _buildLayerPreview(
+    DesignLayerOrderEntry entry,
+    Size canvasSize,
+    Offset canvasOrigin,
+  ) {
+    if (entry.kind == DesignLayerKind.image) {
+      ImageDesignLayer? layer;
+      for (final item in _imageLayers) {
+        if (item.id == entry.id) {
+          layer = item;
+          break;
+        }
+      }
+      final selectedLayer = layer;
+      if (selectedLayer == null) return const SizedBox.shrink();
+      return Positioned(
+        left: canvasOrigin.dx + selectedLayer.x * canvasSize.width,
+        top: canvasOrigin.dy + selectedLayer.y * canvasSize.height,
+        width: selectedLayer.width * canvasSize.width,
+        height: selectedLayer.height * canvasSize.height,
+        child: GestureDetector(
+          onPanUpdate: (details) => _moveImageLayer(
+            selectedLayer.id, details.delta.dx, details.delta.dy, canvasSize),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              border: Border.all(color: _purple.withValues(alpha: 0.75)),
+            ),
+            child: Transform.rotate(
+              angle: selectedLayer.rotation,
+              child: Image.memory(
+                base64Decode(selectedLayer.assetBase64),
+                fit: BoxFit.contain,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    TextDesignLayer? layer;
+    for (final item in _textLayers) {
+      if (item.id == entry.id) {
+        layer = item;
+        break;
+      }
+    }
+    final selectedLayer = layer;
+    if (selectedLayer == null) return const SizedBox.shrink();
+    return Positioned(
+      left: canvasOrigin.dx + selectedLayer.x * canvasSize.width,
+      top: canvasOrigin.dy + selectedLayer.y * canvasSize.height,
+      child: GestureDetector(
+        onPanUpdate: (details) => _moveTextLayer(
+          selectedLayer.id, details.delta.dx, details.delta.dy, canvasSize),
+        onDoubleTap: () => _addTextLayer(existing: selectedLayer),
+        child: Transform.rotate(
+          angle: selectedLayer.rotation,
+          child: Container(
+            constraints: BoxConstraints(maxWidth: canvasSize.width * 0.82),
+            padding: const EdgeInsets.all(5),
+            decoration: BoxDecoration(
+              border: Border.all(color: _purple.withValues(alpha: 0.65)),
+              color: Colors.black.withValues(alpha: 0.12),
+            ),
+            child: Text(
+              selectedLayer.text,
+              textDirection: TextDirection.rtl,
+              style: TextStyle(
+                color: Color(int.parse(selectedLayer.color.substring(1), radix: 16)),
+                fontSize: selectedLayer.fontSize.clamp(12, 38).toDouble(),
+                fontWeight: selectedLayer.bold ? FontWeight.bold : FontWeight.normal,
+                shadows: const [Shadow(color: Colors.black87, blurRadius: 5)],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildPreview() {
     final bytes = _currentImageBytes;
     if (bytes == null) {
@@ -1021,6 +1270,8 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
         ]),
       );
     }
+
+    final decoded = img.decodeImage(bytes);
     return Container(
       height: 310,
       width: double.infinity,
@@ -1031,61 +1282,35 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
       clipBehavior: Clip.antiAlias,
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final canvasSize = Size(constraints.maxWidth, 310);
+          final availableWidth = constraints.maxWidth;
+          final availableHeight = constraints.maxHeight;
+          final imageWidth = decoded?.width.toDouble() ?? availableWidth;
+          final imageHeight = decoded?.height.toDouble() ?? availableHeight;
+          final scale = (availableWidth / imageWidth)
+              .clamp(0.0, availableHeight / imageHeight)
+              .toDouble();
+          final fittedWidth = imageWidth * scale;
+          final fittedHeight = imageHeight * scale;
+          final canvasSize = Size(fittedWidth, fittedHeight);
+          final canvasOrigin = Offset(
+            (availableWidth - fittedWidth) / 2,
+            (availableHeight - fittedHeight) / 2,
+          );
+
           return Stack(
             fit: StackFit.expand,
             children: [
-              Image.memory(bytes, fit: BoxFit.contain,
-                errorBuilder: (_, __, ___) =>
-                    const Center(child: Text('تعذر عرض الصورة'))),
-              for (final layer in _imageLayers)
-                Positioned(
-                  left: layer.x * canvasSize.width,
-                  top: layer.y * canvasSize.height,
-                  width: layer.width * canvasSize.width,
-                  height: layer.height * canvasSize.height,
-                  child: GestureDetector(
-                    onPanUpdate: (details) => _moveImageLayer(
-                      layer.id, details.delta.dx, details.delta.dy, canvasSize),
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        border: Border.all(color: _purple.withValues(alpha: 0.75)),
-                      ),
-                      child: Image.memory(
-                        base64Decode(layer.assetBase64),
-                        fit: BoxFit.contain,
-                      ),
-                    ),
-                  ),
-                ),
-              for (final layer in _textLayers)
-                Positioned(
-                  left: layer.x * canvasSize.width,
-                  top: layer.y * canvasSize.height,
-                  child: GestureDetector(
-                    onPanUpdate: (details) => _moveTextLayer(
-                      layer.id, details.delta.dx, details.delta.dy, canvasSize),
-                    onDoubleTap: () => _addTextLayer(existing: layer),
-                    child: Container(
-                      constraints: BoxConstraints(maxWidth: canvasSize.width * 0.82),
-                      padding: const EdgeInsets.all(5),
-                      decoration: BoxDecoration(
-                        border: Border.all(color: _purple.withValues(alpha: 0.65)),
-                        color: Colors.black.withValues(alpha: 0.12),
-                      ),
-                      child: Text(
-                        layer.text,
-                        textDirection: TextDirection.rtl,
-                        style: TextStyle(
-                          color: Color(int.parse(layer.color.substring(1), radix: 16)),
-                          fontSize: layer.fontSize.clamp(12, 38),
-                          fontWeight: layer.bold ? FontWeight.bold : FontWeight.normal,
-                          shadows: const [Shadow(color: Colors.black87, blurRadius: 5)],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
+              Positioned(
+                left: canvasOrigin.dx,
+                top: canvasOrigin.dy,
+                width: canvasSize.width,
+                height: canvasSize.height,
+                child: Image.memory(bytes, fit: BoxFit.fill,
+                  errorBuilder: (_, __, ___) =>
+                      const Center(child: Text('تعذر عرض الصورة'))),
+              ),
+              for (final entry in _effectiveLayerOrder)
+                _buildLayerPreview(entry, canvasSize, canvasOrigin),
             ],
           );
         },

@@ -12,6 +12,7 @@ class TextDesignLayer {
     required this.color,
     this.bold = true,
     this.alignment = 'center',
+    this.rotation = 0,
   });
 
   final String id;
@@ -24,6 +25,7 @@ class TextDesignLayer {
   final String color;
   final bool bold;
   final String alignment;
+  final double rotation;
 
   TextDesignLayer copyWith({
     String? text,
@@ -33,6 +35,7 @@ class TextDesignLayer {
     String? color,
     bool? bold,
     String? alignment,
+    double? rotation,
   }) => TextDesignLayer(
         id: id,
         text: text ?? this.text,
@@ -42,6 +45,7 @@ class TextDesignLayer {
         color: color ?? this.color,
         bold: bold ?? this.bold,
         alignment: alignment ?? this.alignment,
+        rotation: rotation ?? this.rotation,
       );
 
   Map<String, Object?> toJson() => <String, Object?>{
@@ -53,6 +57,7 @@ class TextDesignLayer {
         'color': color,
         'bold': bold,
         'alignment': alignment,
+        'rotation': rotation,
       };
 
   factory TextDesignLayer.fromJson(Map<String, dynamic> json) =>
@@ -65,6 +70,7 @@ class TextDesignLayer {
         color: json['color'] as String? ?? '#FFFFFFFF',
         bold: json['bold'] as bool? ?? true,
         alignment: json['alignment'] as String? ?? 'center',
+        rotation: (json['rotation'] as num?)?.toDouble() ?? 0,
       );
 }
 
@@ -125,6 +131,27 @@ class ImageDesignLayer {
       );
 }
 
+enum DesignLayerKind { text, image }
+
+class DesignLayerOrderEntry {
+  const DesignLayerOrderEntry({required this.kind, required this.id});
+  final DesignLayerKind kind;
+  final String id;
+
+  Map<String, Object?> toJson() => <String, Object?>{
+        'kind': kind.name,
+        'id': id,
+      };
+
+  factory DesignLayerOrderEntry.fromJson(Map<String, dynamic> json) =>
+      DesignLayerOrderEntry(
+        kind: json['kind'] == 'image'
+            ? DesignLayerKind.image
+            : DesignLayerKind.text,
+        id: json['id'] as String,
+      );
+}
+
 class LayerComposer {
   LayerComposer._();
 
@@ -132,6 +159,7 @@ class LayerComposer {
     Uint8List backgroundBytes,
     List<TextDesignLayer> layers, {
     List<ImageDesignLayer> imageLayers = const <ImageDesignLayer>[],
+    List<DesignLayerOrderEntry>? layerOrder,
     Map<String, Uint8List> imageAssets = const <String, Uint8List>{},
   }) async {
     if (layers.isEmpty && imageLayers.isEmpty) return backgroundBytes;
@@ -149,71 +177,88 @@ class LayerComposer {
     );
     canvas.drawImage(image, ui.Offset.zero, ui.Paint());
 
-    for (final layer in imageLayers) {
-      final assetBytes = resolvedAssets[layer.assetKey];
-      if (assetBytes == null) continue;
-      final assetCodec = await ui.instantiateImageCodec(assetBytes);
-      final assetFrame = await assetCodec.getNextFrame();
-      final assetImage = assetFrame.image;
-      final destination = ui.Rect.fromLTWH(
-        (layer.x.clamp(0.0, 1.0) * image.width).toDouble(),
-        (layer.y.clamp(0.0, 1.0) * image.height).toDouble(),
-        (layer.width.clamp(0.02, 1.0) * image.width).toDouble(),
-        (layer.height.clamp(0.02, 1.0) * image.height).toDouble(),
-      );
-      canvas.save();
-      canvas.translate(destination.center.dx, destination.center.dy);
-      canvas.rotate(layer.rotation);
-      canvas.drawImageRect(
-        assetImage,
-        ui.Rect.fromLTWH(0, 0, assetImage.width.toDouble(), assetImage.height.toDouble()),
-        ui.Rect.fromCenter(
-          center: ui.Offset.zero,
-          width: destination.width,
-          height: destination.height,
-        ),
-        ui.Paint(),
-      );
-      canvas.restore();
-      assetImage.dispose();
-      assetCodec.dispose();
-    }
+    final ordered = layerOrder ??
+        <DesignLayerOrderEntry>[
+          ...imageLayers.map((layer) => DesignLayerOrderEntry(
+              kind: DesignLayerKind.image, id: layer.id)),
+          ...layers.map((layer) => DesignLayerOrderEntry(
+              kind: DesignLayerKind.text, id: layer.id)),
+        ];
+    final drawn = <String>{};
 
-    for (final layer in layers) {
-      final colorValue = int.tryParse(
-            layer.color.replaceFirst('#', ''),
-            radix: 16,
-          ) ??
-          0xFFFFFFFF;
-      final color = ui.Color(colorValue);
-      final alignment = layer.alignment == 'right'
-          ? ui.TextAlign.right
-          : layer.alignment == 'left'
-              ? ui.TextAlign.left
-              : ui.TextAlign.center;
-      final painter = ui.TextPainter(
-        text: ui.TextSpan(
-          text: layer.text,
-          style: ui.TextStyle(
-            color: color,
-            fontSize: layer.fontSize,
-            fontWeight: layer.bold ? ui.FontWeight.bold : ui.FontWeight.normal,
-            shadows: const <ui.Shadow>[
-              ui.Shadow(color: ui.Color(0x99000000), blurRadius: 5, offset: ui.Offset(1, 2)),
-            ],
+    for (final entry in ordered) {
+      final uniqueKey = '${entry.kind.name}:${entry.id}';
+      if (!drawn.add(uniqueKey)) continue;
+
+      if (entry.kind == DesignLayerKind.image) {
+        final layer = imageLayers.where((item) => item.id == entry.id).firstOrNull;
+        if (layer == null) continue;
+        final assetBytes = resolvedAssets[layer.assetKey];
+        if (assetBytes == null) continue;
+        final assetCodec = await ui.instantiateImageCodec(assetBytes);
+        final assetFrame = await assetCodec.getNextFrame();
+        final assetImage = assetFrame.image;
+        final destination = ui.Rect.fromLTWH(
+          layer.x.clamp(0.0, 1.0) * image.width,
+          layer.y.clamp(0.0, 1.0) * image.height,
+          layer.width.clamp(0.02, 1.0) * image.width,
+          layer.height.clamp(0.02, 1.0) * image.height,
+        );
+        canvas.save();
+        canvas.translate(destination.center.dx, destination.center.dy);
+        canvas.rotate(layer.rotation);
+        canvas.drawImageRect(
+          assetImage,
+          ui.Rect.fromLTWH(0, 0, assetImage.width.toDouble(), assetImage.height.toDouble()),
+          ui.Rect.fromCenter(
+            center: ui.Offset.zero,
+            width: destination.width,
+            height: destination.height,
           ),
-        ),
-        textDirection: ui.TextDirection.rtl,
-        textAlign: alignment,
-        maxLines: 8,
-      )..layout(maxWidth: image.width * 0.88);
-      painter.paint(
-        canvas,
-        ui.Offset(
-          (layer.x.clamp(0.0, 1.0) * image.width).toDouble(),
-          (layer.y.clamp(0.0, 1.0) * image.height).toDouble(),
-        ),
-      );
+          ui.Paint(),
+        );
+        canvas.restore();
+        assetImage.dispose();
+        assetCodec.dispose();
+      } else {
+        final layer = layers.where((item) => item.id == entry.id).firstOrNull;
+        if (layer == null) continue;
+        final colorValue = int.tryParse(
+              layer.color.replaceFirst('#', ''),
+              radix: 16,
+            ) ??
+            0xFFFFFFFF;
+        final alignment = layer.alignment == 'right'
+            ? ui.TextAlign.right
+            : layer.alignment == 'left'
+                ? ui.TextAlign.left
+                : ui.TextAlign.center;
+        final painter = ui.TextPainter(
+          text: ui.TextSpan(
+            text: layer.text,
+            style: ui.TextStyle(
+              color: ui.Color(colorValue),
+              fontSize: layer.fontSize,
+              fontWeight: layer.bold ? ui.FontWeight.bold : ui.FontWeight.normal,
+              shadows: const <ui.Shadow>[
+                ui.Shadow(color: ui.Color(0x99000000), blurRadius: 5, offset: ui.Offset(1, 2)),
+              ],
+            ),
+          ),
+          textDirection: ui.TextDirection.rtl,
+          textAlign: alignment,
+          maxLines: 8,
+        )..layout(maxWidth: image.width * 0.88);
+        canvas.save();
+        final offset = ui.Offset(
+          layer.x.clamp(0.0, 1.0) * image.width,
+          layer.y.clamp(0.0, 1.0) * image.height,
+        );
+        canvas.translate(offset.dx, offset.dy);
+        canvas.rotate(layer.rotation);
+        painter.paint(canvas, ui.Offset.zero);
+        canvas.restore();
+      }
     }
 
     final picture = recorder.endRecording();
@@ -229,6 +274,17 @@ class LayerComposer {
 
   static String encode(List<TextDesignLayer> layers) =>
       jsonEncode(layers.map((layer) => layer.toJson()).toList());
+
+  static String encodeOrder(List<DesignLayerOrderEntry> order) =>
+      jsonEncode(order.map((entry) => entry.toJson()).toList());
+
+  static List<DesignLayerOrderEntry> decodeOrder(Object? value) {
+    if (value is! List) return <DesignLayerOrderEntry>[];
+    return value
+        .whereType<Map<String, dynamic>>()
+        .map(DesignLayerOrderEntry.fromJson)
+        .toList();
+  }
 
   static String encodeImages(List<ImageDesignLayer> layers) =>
       jsonEncode(layers.map((layer) => layer.toJson()).toList());

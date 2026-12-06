@@ -1,7 +1,7 @@
 
 workflows:
   ios-ipa-unsigned:
-    name: AI Photo Editor - iOS Unsigned IPA
+    name: AI Photo Editor - iOS IPA
     max_build_duration: 60
     instance_type: mac_mini_m2
 
@@ -11,30 +11,49 @@ workflows:
       cocoapods: default
 
     scripts:
-      - name: Check project
+      - name: Check environment
         script: |
           flutter --version
-          flutter doctor -v
+          xcodebuild -version
+          git status --short
           test -f pubspec.yaml
 
-      - name: Generate iOS files if missing
+      - name: Normalize project folder names
         script: |
-          if [ ! -f ios/Runner.xcodeproj/project.pbxproj ]; then
-            flutter create --platforms=ios .
+          if git ls-files --error-unmatch Ios/Runner.xcodeproj/project.pbxproj >/dev/null 2>&1; then
+            git mv Ios ios_case_tmp
+            git mv ios_case_tmp ios
           fi
+
+          if git ls-files --error-unmatch Lib/Main.dart >/dev/null 2>&1; then
+            if ! git ls-files --error-unmatch lib/main.dart >/dev/null 2>&1; then
+              git mv Lib lib_case_tmp
+              git mv lib_case_tmp lib
+
+              if [ -f lib/Main.dart ]; then
+                mv lib/Main.dart lib/main_case_tmp.dart
+                mv lib/main_case_tmp.dart lib/main.dart
+              fi
+            fi
+          fi
+
+      - name: Regenerate iOS project for current Xcode
+        script: |
+          flutter create --platforms=ios --overwrite .
+          test -f ios/Runner.xcodeproj/project.pbxproj
+          test -f ios/Runner/Info.plist
 
       - name: Clean project
         script: |
           flutter clean
-
-      - name: Get Flutter packages
-        script: |
           flutter pub get
 
       - name: Configure iOS permissions
         script: |
           /usr/libexec/PlistBuddy -c "Add :NSPhotoLibraryUsageDescription string نحتاج الوصول للصور لاختيار الصور وتعديلها" ios/Runner/Info.plist || true
+
           /usr/libexec/PlistBuddy -c "Add :NSPhotoLibraryAddUsageDescription string نحتاج حفظ الصور المعدلة" ios/Runner/Info.plist || true
+
           /usr/libexec/PlistBuddy -c "Add :NSCameraUsageDescription string نحتاج الكاميرا لالتقاط الصور" ios/Runner/Info.plist || true
 
       - name: Install CocoaPods
@@ -51,12 +70,13 @@ workflows:
         script: |
           flutter build ios --release --no-codesign
 
-      - name: Package unsigned IPA
+      - name: Create unsigned IPA
         script: |
           mkdir -p build/ios/ipa/Payload
           cp -R build/ios/iphoneos/Runner.app build/ios/ipa/Payload/
           cd build/ios/ipa
           zip -r AI_Photo_Editor.ipa Payload
+          test -f AI_Photo_Editor.ipa
 
     artifacts:
       - build/ios/ipa/AI_Photo_Editor.ipa

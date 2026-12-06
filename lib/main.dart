@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart' show compute;
@@ -8,6 +9,7 @@ import 'package:gal/gal.dart';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
+import 'services/project_storage.dart';
 import 'services/image_processor.dart';
 
 void main() {
@@ -100,6 +102,8 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
   final _promptController = TextEditingController();
   Uint8List? _currentImageBytes;
   Uint8List? _originalImageBytes;
+  String? _currentProjectId;
+  String _currentProjectName = 'تصميم جديد';
   final List<Uint8List> _undoStack = <Uint8List>[];
   final List<Uint8List> _redoStack = <Uint8List>[];
   bool _busy = false;
@@ -158,6 +162,8 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
       setState(() {
         _currentImageBytes = bytes;
         _originalImageBytes = bytes;
+        _currentProjectId = null;
+        _currentProjectName = 'تصميم جديد';
         _undoStack.clear();
         _redoStack.clear();
         _status = 'تم تحميل الصورة';
@@ -237,6 +243,93 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
     }
     _setEditedImage(original, 'تمت استعادة الصورة الأصلية');
     _message('رجعت للصورة الأصلية، ويمكنك التراجع عن ذلك');
+  }
+
+  Future<void> _saveProject() async {
+    final bytes = _currentImageBytes;
+    if (bytes == null || _saving || _busy) {
+      if (bytes == null) _message('اختر صورة أو أنشئ تصميمًا أولًا');
+      return;
+    }
+    final controller = TextEditingController(text: _currentProjectName);
+    final name = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('حفظ المشروع'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          textDirection: TextDirection.rtl,
+          decoration: const InputDecoration(labelText: 'اسم المشروع'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('إلغاء'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, controller.text.trim()),
+            child: const Text('حفظ'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (name == null || !mounted) return;
+
+    setState(() {
+      _saving = true;
+      _status = 'جاري حفظ المشروع...';
+    });
+    try {
+      final project = await ProjectStorage.save(
+        name: name,
+        imageBytes: bytes,
+        existingId: _currentProjectId,
+      );
+      if (!mounted) return;
+      setState(() {
+        _currentProjectId = project.id;
+        _currentProjectName = project.name;
+        _status = 'تم حفظ المشروع على الجهاز';
+      });
+      _message('تم حفظ المشروع ويمكنك فتحه لاحقًا من مشاريعي');
+    } catch (error) {
+      _message('تعذر حفظ المشروع: ' + error.toString());
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _openProjectLibrary() async {
+    final selected = await Navigator.of(context).push<SavedDesignProject>(
+      MaterialPageRoute<SavedDesignProject>(
+        builder: (_) => const ProjectLibraryScreen(),
+      ),
+    );
+    if (selected == null || !mounted) return;
+    setState(() {
+      _busy = true;
+      _status = 'جاري فتح المشروع...';
+    });
+    try {
+      final bytes = await ProjectStorage.readImage(selected);
+      if (!mounted) return;
+      setState(() {
+        _currentImageBytes = bytes;
+        _originalImageBytes = bytes;
+        _currentProjectId = selected.id;
+        _currentProjectName = selected.name;
+        _undoStack.clear();
+        _redoStack.clear();
+        _status = 'تم فتح المشروع: ' + selected.name;
+      });
+      _message('تم فتح المشروع');
+    } catch (error) {
+      _message('تعذر فتح المشروع: ' + error.toString());
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   Future<void> _saveImage() async {
@@ -687,6 +780,11 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
                 icon: const Icon(Icons.download_rounded),
               ),
             ],
+            IconButton(
+              tooltip: 'مشاريعي',
+              onPressed: _busy || _saving ? null : _openProjectLibrary,
+              icon: const Icon(Icons.folder_open_rounded),
+            ),
             const SizedBox(width: 6),
           ],
         ),
@@ -738,8 +836,16 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
                         title: 'اختيار صورة',
                         subtitle: 'استيراد من مكتبة الصور',
                         onTap: _pickImage),
+                    _featureTile(icon: Icons.save_rounded,
+                        title: 'حفظ المشروع',
+                        subtitle: 'الاحتفاظ به للمتابعة لاحقًا',
+                        onTap: _saveProject),
+                    _featureTile(icon: Icons.folder_open_rounded,
+                        title: 'مشاريعي',
+                        subtitle: 'فتح أو حذف تصميم محفوظ',
+                        onTap: _openProjectLibrary),
                     _featureTile(icon: Icons.save_alt_rounded,
-                        title: 'حفظ وتصدير',
+                        title: 'تصدير الصورة',
                         subtitle: 'حفظ النتيجة في الصور',
                         onTap: _saveImage),
                   ],
@@ -769,6 +875,117 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
           ]),
         ),
       );
+}
+
+class ProjectLibraryScreen extends StatefulWidget {
+  const ProjectLibraryScreen({super.key});
+
+  @override
+  State<ProjectLibraryScreen> createState() => _ProjectLibraryScreenState();
+}
+
+class _ProjectLibraryScreenState extends State<ProjectLibraryScreen> {
+  late Future<List<SavedDesignProject>> _projects;
+
+  @override
+  void initState() {
+    super.initState();
+    _projects = ProjectStorage.list();
+  }
+
+  void _refresh() => setState(() => _projects = ProjectStorage.list());
+
+  Future<void> _delete(SavedDesignProject project) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('حذف المشروع؟'),
+        content: Text('سيتم حذف «${project.name}» من مشاريعي على هذا الجهاز.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false),
+              child: const Text('إلغاء')),
+          FilledButton(onPressed: () => Navigator.pop(context, true),
+              child: const Text('حذف')),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    await ProjectStorage.delete(project);
+    if (mounted) _refresh();
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('مشاريعي')),
+    body: FutureBuilder<List<SavedDesignProject>>(
+      future: _projects,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (snapshot.hasError) {
+          return const Center(child: Text('تعذر قراءة المشاريع المحفوظة'));
+        }
+        final projects = snapshot.data ?? const <SavedDesignProject>[];
+        if (projects.isEmpty) {
+          return const Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.folder_open_outlined, size: 54, color: Colors.white54),
+                SizedBox(height: 12),
+                Text('لا توجد مشاريع محفوظة بعد'),
+                SizedBox(height: 6),
+                Text('احفظ تصميمك ليظهر هنا',
+                    style: TextStyle(color: Colors.white54)),
+              ],
+            ),
+          );
+        }
+        return ListView.separated(
+          padding: const EdgeInsets.all(16),
+          itemCount: projects.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 10),
+          itemBuilder: (context, index) {
+            final project = projects[index];
+            return FutureBuilder<Uint8List>(
+              future: ProjectStorage.readImage(project),
+              builder: (context, imageSnapshot) => ListTile(
+                tileColor: const Color(0xFF201D2B),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16)),
+                leading: ClipRRect(
+                  borderRadius: BorderRadius.circular(9),
+                  child: SizedBox(
+                    width: 54,
+                    height: 54,
+                    child: imageSnapshot.hasData
+                        ? Image.memory(imageSnapshot.data!, fit: BoxFit.cover)
+                        : const ColoredBox(
+                            color: Color(0xFF302B40),
+                            child: Icon(Icons.image_outlined),
+                          ),
+                  ),
+                ),
+                title: Text(project.name, maxLines: 1,
+                    overflow: TextOverflow.ellipsis),
+                subtitle: Text(
+                  '${project.updatedAt.toLocal().toString().substring(0, 16)}',
+                  style: const TextStyle(color: Colors.white54, fontSize: 11),
+                ),
+                onTap: () => Navigator.pop(context, project),
+                trailing: IconButton(
+                  tooltip: 'حذف',
+                  icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
+                  onPressed: () => _delete(project),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    ),
+  );
 }
 
 class TemplateGalleryScreen extends StatelessWidget {

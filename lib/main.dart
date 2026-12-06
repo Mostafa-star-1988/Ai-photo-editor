@@ -9,6 +9,7 @@ import 'package:gal/gal.dart';
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:image/image.dart' as img;
 import 'package:pro_image_editor/pro_image_editor.dart';
 import 'services/project_storage.dart';
 import 'services/image_processor.dart';
@@ -1132,6 +1133,84 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
         ),
       );
 
+  Widget _buildLayerPreview(
+    DesignLayerOrderEntry entry,
+    Size canvasSize,
+    Offset canvasOrigin,
+  ) {
+    if (entry.kind == DesignLayerKind.image) {
+      ImageDesignLayer? layer;
+      for (final item in _imageLayers) {
+        if (item.id == entry.id) {
+          layer = item;
+          break;
+        }
+      }
+      if (layer == null) return const SizedBox.shrink();
+      return Positioned(
+        left: canvasOrigin.dx + layer.x * canvasSize.width,
+        top: canvasOrigin.dy + layer.y * canvasSize.height,
+        width: layer.width * canvasSize.width,
+        height: layer.height * canvasSize.height,
+        child: GestureDetector(
+          onPanUpdate: (details) => _moveImageLayer(
+            layer!.id, details.delta.dx, details.delta.dy, canvasSize),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              border: Border.all(color: _purple.withValues(alpha: 0.75)),
+            ),
+            child: Transform.rotate(
+              angle: layer.rotation,
+              child: Image.memory(
+                base64Decode(layer.assetBase64),
+                fit: BoxFit.contain,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    TextDesignLayer? layer;
+    for (final item in _textLayers) {
+      if (item.id == entry.id) {
+        layer = item;
+        break;
+      }
+    }
+    if (layer == null) return const SizedBox.shrink();
+    return Positioned(
+      left: canvasOrigin.dx + layer.x * canvasSize.width,
+      top: canvasOrigin.dy + layer.y * canvasSize.height,
+      child: GestureDetector(
+        onPanUpdate: (details) => _moveTextLayer(
+          layer!.id, details.delta.dx, details.delta.dy, canvasSize),
+        onDoubleTap: () => _addTextLayer(existing: layer),
+        child: Transform.rotate(
+          angle: layer.rotation,
+          child: Container(
+            constraints: BoxConstraints(maxWidth: canvasSize.width * 0.82),
+            padding: const EdgeInsets.all(5),
+            decoration: BoxDecoration(
+              border: Border.all(color: _purple.withValues(alpha: 0.65)),
+              color: Colors.black.withValues(alpha: 0.12),
+            ),
+            child: Text(
+              layer.text,
+              textDirection: TextDirection.rtl,
+              style: TextStyle(
+                color: Color(int.parse(layer.color.substring(1), radix: 16)),
+                fontSize: layer.fontSize.clamp(12, 38).toDouble(),
+                fontWeight: layer.bold ? FontWeight.bold : FontWeight.normal,
+                shadows: const [Shadow(color: Colors.black87, blurRadius: 5)],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildPreview() {
     final bytes = _currentImageBytes;
     if (bytes == null) {
@@ -1171,6 +1250,8 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
         ]),
       );
     }
+
+    final decoded = img.decodeImage(bytes);
     return Container(
       height: 310,
       width: double.infinity,
@@ -1181,64 +1262,35 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
       clipBehavior: Clip.antiAlias,
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final canvasSize = Size(constraints.maxWidth, 310);
+          final availableWidth = constraints.maxWidth;
+          final availableHeight = constraints.maxHeight;
+          final imageWidth = decoded?.width.toDouble() ?? availableWidth;
+          final imageHeight = decoded?.height.toDouble() ?? availableHeight;
+          final scale = (availableWidth / imageWidth)
+              .clamp(0.0, availableHeight / imageHeight)
+              .toDouble();
+          final fittedWidth = imageWidth * scale;
+          final fittedHeight = imageHeight * scale;
+          final canvasSize = Size(fittedWidth, fittedHeight);
+          final canvasOrigin = Offset(
+            (availableWidth - fittedWidth) / 2,
+            (availableHeight - fittedHeight) / 2,
+          );
+
           return Stack(
             fit: StackFit.expand,
             children: [
-              Image.memory(bytes, fit: BoxFit.contain,
-                errorBuilder: (_, __, ___) =>
-                    const Center(child: Text('تعذر عرض الصورة'))),
-              for (final layer in _imageLayers)
-                Positioned(
-                  left: layer.x * canvasSize.width,
-                  top: layer.y * canvasSize.height,
-                  width: layer.width * canvasSize.width,
-                  height: layer.height * canvasSize.height,
-                  child: GestureDetector(
-                    onPanUpdate: (details) => _moveImageLayer(
-                      layer.id, details.delta.dx, details.delta.dy, canvasSize),
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        border: Border.all(color: _purple.withValues(alpha: 0.75)),
-                      ),
-                      child: Transform.rotate(
-                        angle: layer.rotation,
-                        child: Image.memory(
-                          base64Decode(layer.assetBase64),
-                          fit: BoxFit.contain,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              for (final layer in _textLayers)
-                Positioned(
-                  left: layer.x * canvasSize.width,
-                  top: layer.y * canvasSize.height,
-                  child: GestureDetector(
-                    onPanUpdate: (details) => _moveTextLayer(
-                      layer.id, details.delta.dx, details.delta.dy, canvasSize),
-                    onDoubleTap: () => _addTextLayer(existing: layer),
-                    child: Container(
-                      constraints: BoxConstraints(maxWidth: canvasSize.width * 0.82),
-                      padding: const EdgeInsets.all(5),
-                      decoration: BoxDecoration(
-                        border: Border.all(color: _purple.withValues(alpha: 0.65)),
-                        color: Colors.black.withValues(alpha: 0.12),
-                      ),
-                      child: Text(
-                        layer.text,
-                        textDirection: TextDirection.rtl,
-                        style: TextStyle(
-                          color: Color(int.parse(layer.color.substring(1), radix: 16)),
-                          fontSize: layer.fontSize.clamp(12, 38).toDouble(),
-                          fontWeight: layer.bold ? FontWeight.bold : FontWeight.normal,
-                          shadows: const [Shadow(color: Colors.black87, blurRadius: 5)],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
+              Positioned(
+                left: canvasOrigin.dx,
+                top: canvasOrigin.dy,
+                width: canvasSize.width,
+                height: canvasSize.height,
+                child: Image.memory(bytes, fit: BoxFit.fill,
+                  errorBuilder: (_, __, ___) =>
+                      const Center(child: Text('تعذر عرض الصورة'))),
+              ),
+              for (final entry in _effectiveLayerOrder)
+                _buildLayerPreview(entry, canvasSize, canvasOrigin),
             ],
           );
         },

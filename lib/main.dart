@@ -163,6 +163,43 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
     }
   }
 
+  Future<void> _openAdjustments() async {
+    final source = _currentImageBytes;
+    if (source == null) {
+      _message('اختر صورة أولًا');
+      return;
+    }
+    final settings = await Navigator.of(context).push<ImageAdjustmentSettings>(
+      MaterialPageRoute<ImageAdjustmentSettings>(
+        builder: (_) => ImageAdjustmentsScreen(imageBytes: source),
+      ),
+    );
+    if (settings == null || !mounted) return;
+
+    setState(() {
+      _busy = true;
+      _status = 'جاري تطبيق ضبط الصورة...';
+    });
+    try {
+      final decoded = img.decodeImage(source);
+      if (decoded == null) throw Exception('صيغة الصورة غير مدعومة');
+      final adjusted = img.adjustColor(
+        decoded,
+        brightness: settings.brightness,
+        contrast: settings.contrast,
+        saturation: settings.saturation,
+      );
+      final output = Uint8List.fromList(img.encodeJpg(adjusted, quality: 96));
+      if (!mounted) return;
+      _setEditedImage(output, 'تم تطبيق ضبط الإضاءة والألوان');
+      _message('تم تطبيق التعديلات اليدوية');
+    } catch (error) {
+      _message('تعذر تطبيق التعديلات: ' + error.toString());
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _openEditor() async {
     final bytes = _currentImageBytes;
     if (bytes == null) {
@@ -685,6 +722,10 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
                         title: 'قوالب التصميم',
                         subtitle: 'منشورات وقصص وملصقات',
                         onTap: _openTemplates),
+                    _featureTile(icon: Icons.tune_rounded,
+                        title: 'ضبط الصورة',
+                        subtitle: 'إضاءة وتباين وتشبع الألوان',
+                        onTap: _openAdjustments),
                     _featureTile(icon: Icons.photo_library_outlined,
                         title: 'اختيار صورة',
                         subtitle: 'استيراد من مكتبة الصور',
@@ -780,3 +821,153 @@ class TemplateGalleryScreen extends StatelessWidget {
         ),
       );
 }
+
+class ImageAdjustmentSettings {
+  const ImageAdjustmentSettings({
+    required this.brightness,
+    required this.contrast,
+    required this.saturation,
+  });
+
+  final double brightness;
+  final double contrast;
+  final double saturation;
+}
+
+class ImageAdjustmentsScreen extends StatefulWidget {
+  const ImageAdjustmentsScreen({super.key, required this.imageBytes});
+
+  final Uint8List imageBytes;
+
+  @override
+  State<ImageAdjustmentsScreen> createState() => _ImageAdjustmentsScreenState();
+}
+
+class _ImageAdjustmentsScreenState extends State<ImageAdjustmentsScreen> {
+  double _brightness = 1;
+  double _contrast = 1;
+  double _saturation = 1;
+
+  void _reset() {
+    setState(() {
+      _brightness = 1;
+      _contrast = 1;
+      _saturation = 1;
+    });
+  }
+
+  Widget _adjustmentSlider({
+    required String title,
+    required double value,
+    required double min,
+    required double max,
+    required ValueChanged<double> onChanged,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
+            Text(value.toStringAsFixed(2),
+                style: const TextStyle(color: Color(0xFFB99AFF))),
+          ],
+        ),
+        Slider(
+          value: value,
+          min: min,
+          max: max,
+          onChanged: onChanged,
+          activeColor: const Color(0xFF9B70FF),
+        ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('ضبط الصورة'),
+        actions: [
+          TextButton(onPressed: _reset, child: const Text('إعادة ضبط')),
+          const SizedBox(width: 8),
+        ],
+      ),
+      body: SafeArea(
+        child: Column(
+          children: [
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(20),
+                  child: Container(
+                    width: double.infinity,
+                    color: const Color(0xFF201D2B),
+                    alignment: Alignment.center,
+                    child: Image.memory(widget.imageBytes, fit: BoxFit.contain),
+                  ),
+                ),
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
+              decoration: const BoxDecoration(
+                color: Color(0xFF201D2B),
+                borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+              ),
+              child: Column(
+                children: [
+                  _adjustmentSlider(
+                    title: 'الإضاءة',
+                    value: _brightness,
+                    min: 0.4,
+                    max: 1.8,
+                    onChanged: (v) => setState(() => _brightness = v),
+                  ),
+                  _adjustmentSlider(
+                    title: 'التباين',
+                    value: _contrast,
+                    min: 0.4,
+                    max: 1.8,
+                    onChanged: (v) => setState(() => _contrast = v),
+                  ),
+                  _adjustmentSlider(
+                    title: 'تشبع الألوان',
+                    value: _saturation,
+                    min: 0,
+                    max: 2,
+                    onChanged: (v) => setState(() => _saturation = v),
+                  ),
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      onPressed: () => Navigator.of(context).pop(
+                        ImageAdjustmentSettings(
+                          brightness: _brightness,
+                          contrast: _contrast,
+                          saturation: _saturation,
+                        ),
+                      ),
+                      icon: const Icon(Icons.check_rounded),
+                      label: const Text('تطبيق التعديلات'),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xFF9B70FF),
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+

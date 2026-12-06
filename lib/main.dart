@@ -97,6 +97,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
   final _picker = ImagePicker();
   final _promptController = TextEditingController();
   Uint8List? _currentImageBytes;
+  Uint8List? _originalImageBytes;
   final List<Uint8List> _undoStack = <Uint8List>[];
   final List<Uint8List> _redoStack = <Uint8List>[];
   bool _busy = false;
@@ -154,6 +155,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
       if (!mounted) return;
       setState(() {
         _currentImageBytes = bytes;
+        _originalImageBytes = bytes;
         _undoStack.clear();
         _redoStack.clear();
         _status = 'تم تحميل الصورة';
@@ -220,6 +222,16 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
         ),
       ),
     );
+  }
+
+  void _resetToOriginal() {
+    final original = _originalImageBytes;
+    if (original == null || _currentImageBytes == null) {
+      _message('لا توجد صورة أصلية للرجوع إليها');
+      return;
+    }
+    _setEditedImage(original, 'تمت استعادة الصورة الأصلية');
+    _message('رجعت للصورة الأصلية، ويمكنك التراجع عن ذلك');
   }
 
   Future<void> _saveImage() async {
@@ -422,9 +434,10 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
 
   Future<Uint8List> _renderPreset(DesignPreset preset) async {
     const width = 1080.0;
-    const height = 1350.0;
+    final height = preset.title == 'قصة أو إعلان' ? 1920.0 : 1350.0;
     final recorder = ui.PictureRecorder();
-    final canvas = Canvas(recorder, const Rect.fromLTWH(0, 0, width, height));
+    final canvas = Canvas(recorder, Rect.fromLTWH(0, 0, width, height));
+    canvas.scale(1, height / 1350.0);
     final background = Paint()
       ..shader = ui.Gradient.linear(
         const Offset(0, 0),
@@ -497,6 +510,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
               _redoStack.clear();
               setState(() {
                 _currentImageBytes = bytes;
+                _originalImageBytes = bytes;
                 _status = 'قالب جديد: ' + preset.title;
               });
               _message('تم إنشاء القالب. افتح المحرر لتغيير النصوص وإضافة الصور.');
@@ -676,6 +690,11 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
                 tooltip: 'إعادة',
                 onPressed: _redoStack.isEmpty ? null : _redoEdit,
                 icon: const Icon(Icons.redo_rounded),
+              ),
+              IconButton(
+                tooltip: 'استعادة الأصل',
+                onPressed: _resetToOriginal,
+                icon: const Icon(Icons.restart_alt_rounded),
               ),
               IconButton(
                 tooltip: 'حفظ',

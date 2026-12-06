@@ -10,12 +10,14 @@ class SavedDesignProject {
     required this.name,
     required this.updatedAt,
     required this.imageFileName,
+    this.layersJson = '[]',
   });
 
   final String id;
   final String name;
   final DateTime updatedAt;
   final String imageFileName;
+  final String layersJson;
 
   factory SavedDesignProject.fromJson(Map<String, dynamic> json) {
     return SavedDesignProject(
@@ -23,6 +25,7 @@ class SavedDesignProject {
       name: json['name'] as String,
       updatedAt: DateTime.parse(json['updatedAt'] as String),
       imageFileName: json['imageFileName'] as String,
+      layersJson: json['layersJson'] as String? ?? '[]',
     );
   }
 
@@ -31,6 +34,7 @@ class SavedDesignProject {
         'name': name,
         'updatedAt': updatedAt.toIso8601String(),
         'imageFileName': imageFileName,
+        'layersJson': layersJson,
       };
 }
 
@@ -50,6 +54,7 @@ class ProjectStorage {
     required String name,
     required Uint8List imageBytes,
     String? existingId,
+    String layersJson = '[]',
   }) async {
     final directory = await _directory();
     final now = DateTime.now();
@@ -68,6 +73,7 @@ class ProjectStorage {
       name: name.trim().isEmpty ? 'تصميم بدون اسم' : name.trim(),
       updatedAt: now,
       imageFileName: imageFileName,
+      layersJson: layersJson,
     );
     await metadataFile.writeAsString(
       jsonEncode(project.toJson()),

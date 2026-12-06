@@ -18,6 +18,7 @@ dependencies:
   image_picker: ^1.1.2
   pro_image_editor: ^3.0.0
   http: ^1.2.2
+  http_parser: ^4.1.2
   path_provider: ^2.1.5
   image: ^4.3.0
   gal: ^2.3.3

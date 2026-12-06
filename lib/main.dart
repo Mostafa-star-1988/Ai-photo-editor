@@ -1,0 +1,1573 @@
+import 'dart:typed_data';
+import 'dart:convert';
+import 'dart:ui' as ui;
+
+import 'package:flutter/foundation.dart' show compute;
+
+import 'package:flutter/material.dart';
+import 'package:gal/gal.dart';
+import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:pro_image_editor/pro_image_editor.dart';
+import 'services/project_storage.dart';
+import 'services/image_processor.dart';
+import 'services/design_layers.dart';
+
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  runApp(const AIPhotoEditorApp());
+}
+
+class AIPhotoEditorApp extends StatelessWidget {
+  const AIPhotoEditorApp({super.key});
+
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+        debugShowCheckedModeBanner: false,
+        title: 'AI Studio',
+        theme: ThemeData(
+          brightness: Brightness.dark,
+          scaffoldBackgroundColor: const Color(0xFF111018),
+          colorScheme: ColorScheme.fromSeed(
+            seedColor: const Color(0xFF9B70FF),
+            brightness: Brightness.dark,
+          ),
+          useMaterial3: true,
+        ),
+        home: const HomeEditorScreen(),
+      );
+}
+
+class DesignPreset {
+  const DesignPreset({
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+    required this.start,
+    required this.end,
+    required this.heading,
+    required this.caption,
+  });
+  final String title;
+  final String subtitle;
+  final IconData icon;
+  final Color start;
+  final Color end;
+  final String heading;
+  final String caption;
+}
+
+const _presets = <DesignPreset>[
+  DesignPreset(
+    title: 'منشور سوشيال ميديا',
+    subtitle: 'مقاس 4:5',
+    icon: Icons.grid_on_rounded,
+    start: Color(0xFF30204D),
+    end: Color(0xFF9B70FF),
+    heading: 'فكرتك تستحق أن تُرى',
+    caption: 'ابدأ تصميمك وعدّل كل التفاصيل',
+  ),
+  DesignPreset(
+    title: 'قصة أو إعلان',
+    subtitle: 'مقاس 9:16',
+    icon: Icons.smartphone_rounded,
+    start: Color(0xFF172B43),
+    end: Color(0xFF3E9C9A),
+    heading: 'اصنع لحظتك',
+    caption: 'تصميمك يبدأ من هنا',
+  ),
+  DesignPreset(
+    title: 'ملصق إعلاني',
+    subtitle: 'مقاس عمودي',
+    icon: Icons.campaign_rounded,
+    start: Color(0xFF4B2429),
+    end: Color(0xFFE19A52),
+    heading: 'عرض مميز',
+    caption: 'أضف صورتك ونصك الخاص',
+  ),
+];
+
+class HomeEditorScreen extends StatefulWidget {
+  const HomeEditorScreen({super.key});
+
+  @override
+  State<HomeEditorScreen> createState() => _HomeEditorScreenState();
+}
+
+class _HomeEditorScreenState extends State<HomeEditorScreen> {
+  static const _purple = Color(0xFF9B70FF);
+  static const _surface = Color(0xFF201D2B);
+  static const _aiBackendUrl = String.fromEnvironment('AI_BACKEND_URL');
+
+  final _picker = ImagePicker();
+  final _promptController = TextEditingController();
+  Uint8List? _currentImageBytes;
+  Uint8List? _originalImageBytes;
+  String? _currentProjectId;
+  String _currentProjectName = 'تصميم جديد';
+  List<TextDesignLayer> _textLayers = <TextDesignLayer>[];
+  List<ImageDesignLayer> _imageLayers = <ImageDesignLayer>[];
+  final List<Uint8List> _undoStack = <Uint8List>[];
+  final List<Uint8List> _redoStack = <Uint8List>[];
+  bool _busy = false;
+  bool _saving = false;
+  String _status = 'جاهز للإبداع';
+
+  @override
+  void dispose() {
+    _promptController.dispose();
+    super.dispose();
+  }
+
+  void _setEditedImage(Uint8List bytes, String status) {
+    final previous = _currentImageBytes;
+    if (previous != null) {
+      _undoStack.add(previous);
+      if (_undoStack.length > 20) _undoStack.removeAt(0);
+    }
+    _redoStack.clear();
+    setState(() {
+      _currentImageBytes = bytes;
+      _status = status;
+    });
+  }
+
+  void _undoEdit() {
+    if (_undoStack.isEmpty || _currentImageBytes == null) {
+      _message('لا توجد تعديلات للتراجع عنها');
+      return;
+    }
+    _redoStack.add(_currentImageBytes!);
+    setState(() {
+      _currentImageBytes = _undoStack.removeLast();
+      _status = 'تم التراجع عن آخر تعديل';
+    });
+  }
+
+  void _redoEdit() {
+    if (_redoStack.isEmpty || _currentImageBytes == null) {
+      _message('لا توجد تعديلات لإعادتها');
+      return;
+    }
+    _undoStack.add(_currentImageBytes!);
+    setState(() {
+      _currentImageBytes = _redoStack.removeLast();
+      _status = 'تمت إعادة التعديل';
+    });
+  }
+
+  Future<void> _pickImage({ImageSource source = ImageSource.gallery}) async {
+    try {
+      final picked = await _picker.pickImage(source: source, imageQuality: 100);
+      if (picked == null) return;
+      final bytes = await picked.readAsBytes();
+      if (!mounted) return;
+      setState(() {
+        _currentImageBytes = bytes;
+        _originalImageBytes = bytes;
+        _currentProjectId = null;
+        _currentProjectName = 'تصميم جديد';
+        _textLayers = <TextDesignLayer>[];
+        _imageLayers = <ImageDesignLayer>[];
+        _undoStack.clear();
+        _redoStack.clear();
+        _status = 'تم تحميل الصورة';
+      });
+    } catch (_) {
+      _message('تعذر فتح الصورة. تحقق من صلاحية الوصول للصور.');
+    }
+  }
+
+  Future<void> _openAdjustments() async {
+    final source = _currentImageBytes;
+    if (source == null) {
+      _message('اختر صورة أولًا');
+      return;
+    }
+    final settings = await Navigator.of(context).push<ImageAdjustmentSettings>(
+      MaterialPageRoute<ImageAdjustmentSettings>(
+        builder: (_) => ImageAdjustmentsScreen(imageBytes: source),
+      ),
+    );
+    if (settings == null || !mounted) return;
+
+    setState(() {
+      _busy = true;
+      _status = 'جاري تطبيق ضبط الصورة...';
+    });
+    try {
+      final output = await compute<Map<String, Object?>, Uint8List>(
+        processImageInBackground,
+        <String, Object?>{
+          'source': source,
+          'options': <String, Object?>{
+            'operation': 'adjust',
+            'brightness': settings.brightness,
+            'contrast': settings.contrast,
+            'saturation': settings.saturation,
+          },
+        },
+      );
+      if (!mounted) return;
+      _setEditedImage(output, 'تم تطبيق ضبط الإضاءة والألوان');
+      _message('تم تطبيق التعديلات اليدوية');
+    } catch (error) {
+      _message('تعذر تطبيق التعديلات: ' + error.toString());
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _openEditor() async {
+    final bytes = _currentImageBytes;
+    if (bytes == null) {
+      _message('اختر صورة أو أنشئ تصميمًا أولًا');
+      return;
+    }
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (editorContext) => ProImageEditor.memory(
+          bytes,
+          callbacks: ProImageEditorCallbacks(
+            onImageEditingComplete: (Uint8List editedBytes) async {
+              if (!mounted) return;
+              _setEditedImage(editedBytes, 'تم تطبيق التعديلات');
+              Navigator.of(editorContext).pop();
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _resetToOriginal() {
+    final original = _originalImageBytes;
+    if (original == null || _currentImageBytes == null) {
+      _message('لا توجد صورة أصلية للرجوع إليها');
+      return;
+    }
+    _setEditedImage(original, 'تمت استعادة الصورة الأصلية');
+    _message('رجعت للصورة الأصلية، ويمكنك التراجع عن ذلك');
+  }
+
+  Future<void> _saveProject() async {
+    final bytes = _currentImageBytes;
+    if (bytes == null || _saving || _busy) {
+      if (bytes == null) _message('اختر صورة أو أنشئ تصميمًا أولًا');
+      return;
+    }
+    final controller = TextEditingController(text: _currentProjectName);
+    final name = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('حفظ المشروع'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          textDirection: TextDirection.rtl,
+          decoration: const InputDecoration(labelText: 'اسم المشروع'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('إلغاء'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, controller.text.trim()),
+            child: const Text('حفظ'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (name == null || !mounted) return;
+
+    setState(() {
+      _saving = true;
+      _status = 'جاري حفظ المشروع...';
+    });
+    try {
+      final project = await ProjectStorage.save(
+        name: name,
+        imageBytes: bytes,
+        existingId: _currentProjectId,
+        layersJson: LayerComposer.encode(_textLayers),
+        imageLayersJson: LayerComposer.encodeImages(_imageLayers),
+      );
+      if (!mounted) return;
+      setState(() {
+        _currentProjectId = project.id;
+        _currentProjectName = project.name;
+        _status = 'تم حفظ المشروع على الجهاز';
+      });
+      _message('تم حفظ المشروع ويمكنك فتحه لاحقًا من مشاريعي');
+    } catch (error) {
+      _message('تعذر حفظ المشروع: ' + error.toString());
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _openProjectLibrary() async {
+    final selected = await Navigator.of(context).push<SavedDesignProject>(
+      MaterialPageRoute<SavedDesignProject>(
+        builder: (_) => const ProjectLibraryScreen(),
+      ),
+    );
+    if (selected == null || !mounted) return;
+    setState(() {
+      _busy = true;
+      _status = 'جاري فتح المشروع...';
+    });
+    try {
+      final bytes = await ProjectStorage.readImage(selected);
+      if (!mounted) return;
+      setState(() {
+        _currentImageBytes = bytes;
+        _originalImageBytes = bytes;
+        _currentProjectId = selected.id;
+        _currentProjectName = selected.name;
+        _textLayers = LayerComposer.decode(selected.layersJson);
+        _imageLayers = LayerComposer.decodeImages(selected.imageLayersJson);
+        _undoStack.clear();
+        _redoStack.clear();
+        _status = 'تم فتح المشروع: ' + selected.name;
+      });
+      _message('تم فتح المشروع');
+    } catch (error) {
+      _message('تعذر فتح المشروع: ' + error.toString());
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _addTextLayer({TextDesignLayer? existing}) async {
+    final textController = TextEditingController(text: existing?.text ?? 'اكتب نصك هنا');
+    double fontSize = existing?.fontSize ?? 42;
+    String colorHex = existing?.color ?? '#FFFFFFFF';
+    final result = await showDialog<TextDesignLayer>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: Text(existing == null ? 'إضافة طبقة نص' : 'تعديل طبقة النص'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: textController,
+                  autofocus: true,
+                  maxLines: 3,
+                  textDirection: TextDirection.rtl,
+                  decoration: const InputDecoration(labelText: 'النص'),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    const Text('حجم النص'),
+                    Expanded(
+                      child: Slider(
+                        value: fontSize,
+                        min: 14,
+                        max: 100,
+                        onChanged: (v) => setDialogState(() => fontSize = v),
+                      ),
+                    ),
+                    Text(fontSize.round().toString()),
+                  ],
+                ),
+                Wrap(
+                  spacing: 10,
+                  children: [
+                    for (final color in <String>['#FFFFFFFF','#FFFFD166','#FFFF6B6B','#FF75E0C1','#FF111111'])
+                      GestureDetector(
+                        onTap: () => setDialogState(() => colorHex = color),
+                        child: Container(
+                          width: 30,
+                          height: 30,
+                          decoration: BoxDecoration(
+                            color: Color(int.parse(color.substring(1), radix: 16)),
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: colorHex == color ? _purple : Colors.white30,
+                              width: colorHex == color ? 3 : 1,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('إلغاء')),
+            FilledButton(
+              onPressed: () {
+                final value = textController.text.trim();
+                if (value.isEmpty) return;
+                Navigator.pop(
+                  dialogContext,
+                  TextDesignLayer(
+                    id: existing?.id ?? DateTime.now().microsecondsSinceEpoch.toString(),
+                    text: value,
+                    x: existing?.x ?? 0.08,
+                    y: existing?.y ?? 0.42,
+                    fontSize: fontSize,
+                    color: colorHex,
+                    bold: existing?.bold ?? true,
+                  ),
+                );
+              },
+              child: const Text('حفظ الطبقة'),
+            ),
+          ],
+        ),
+      ),
+    );
+    textController.dispose();
+    if (result == null || !mounted) return;
+    setState(() {
+      final index = _textLayers.indexWhere((layer) => layer.id == result.id);
+      if (index >= 0) {
+        _textLayers[index] = result;
+      } else {
+        _textLayers = [..._textLayers, result];
+      }
+      _status = 'تم تحديث طبقات التصميم';
+    });
+  }
+
+  void _moveTextLayer(String id, double dx, double dy, Size canvasSize) {
+    if (canvasSize.width <= 0 || canvasSize.height <= 0) return;
+    setState(() {
+      _textLayers = _textLayers.map((layer) {
+        if (layer.id != id) return layer;
+        return layer.copyWith(
+          x: (layer.x + dx / canvasSize.width).clamp(0.0, 0.88),
+          y: (layer.y + dy / canvasSize.height).clamp(0.0, 0.94),
+        );
+      }).toList();
+    });
+  }
+
+  Future<void> _addImageLayer() async {
+    final picked = await _picker.pickImage(source: ImageSource.gallery, imageQuality: 100);
+    if (picked == null || !mounted) return;
+    final bytes = await picked.readAsBytes();
+    if (!mounted) return;
+    final layer = ImageDesignLayer(
+      id: DateTime.now().microsecondsSinceEpoch.toString(),
+      assetKey: 'asset_${DateTime.now().microsecondsSinceEpoch}',
+      assetBase64: base64Encode(bytes),
+      x: 0.20,
+      y: 0.20,
+      width: 0.42,
+      height: 0.42,
+    );
+    setState(() {
+      _imageLayers = [..._imageLayers, layer];
+      _status = 'تمت إضافة طبقة صورة';
+    });
+  }
+
+  void _moveImageLayer(String id, double dx, double dy, Size canvasSize) {
+    if (canvasSize.width <= 0 || canvasSize.height <= 0) return;
+    setState(() {
+      _imageLayers = _imageLayers.map((layer) {
+        if (layer.id != id) return layer;
+        return layer.copyWith(
+          x: (layer.x + dx / canvasSize.width).clamp(0.0, 0.88),
+          y: (layer.y + dy / canvasSize.height).clamp(0.0, 0.94),
+        );
+      }).toList();
+    });
+  }
+
+  Future<void> _manageLayers() async {
+    if (_currentImageBytes == null) {
+      _message('اختر صورة أو قالبًا أولًا');
+      return;
+    }
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(18),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  const Expanded(
+                    child: Text('طبقات التصميم',
+                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                  ),
+                  FilledButton.icon(
+                    onPressed: () {
+                      Navigator.pop(sheetContext);
+                      _addTextLayer();
+                    },
+                    icon: const Icon(Icons.add),
+                    label: const Text('إضافة نص'),
+                  ),
+                  const SizedBox(width: 8),
+                  OutlinedButton.icon(
+                    onPressed: () {
+                      Navigator.pop(sheetContext);
+                      _addImageLayer();
+                    },
+                    icon: const Icon(Icons.add_photo_alternate_outlined),
+                    label: const Text('إضافة صورة'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              if (_textLayers.isEmpty && _imageLayers.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.all(20),
+                  child: Text('لا توجد طبقات بعد. أضف نصًا أو صورة مستقلة إلى التصميم.'),
+                ),
+              ..._textLayers.map((layer) => ListTile(
+                  leading: const Icon(Icons.title),
+                  title: Text(layer.text, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  subtitle: Text('X: ${layer.x.toStringAsFixed(2)} • Y: ${layer.y.toStringAsFixed(2)}'),
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    _addTextLayer(existing: layer);
+                  },
+                  trailing: IconButton(
+                    icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
+                    onPressed: () {
+                      setState(() => _textLayers = _textLayers.where((item) => item.id != layer.id).toList());
+                      Navigator.pop(sheetContext);
+                      _manageLayers();
+                    },
+                  ),
+                )),
+              ..._imageLayers.map((layer) => ListTile(
+                leading: const Icon(Icons.image_outlined),
+                title: const Text('طبقة صورة'),
+                subtitle: Text('العرض: ${(layer.width * 100).round()}%'),
+                trailing: IconButton(
+                  icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
+                  onPressed: () {
+                    setState(() => _imageLayers = _imageLayers.where((item) => item.id != layer.id).toList());
+                    Navigator.pop(sheetContext);
+                    _manageLayers();
+                  },
+                ),
+              )),
+              const SizedBox(height: 10),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _saveImage() async {
+    final bytes = _currentImageBytes;
+    if (bytes == null || _saving || _busy) {
+      if (bytes == null) _message('لا توجد صورة لحفظها');
+      return;
+    }
+    setState(() => _saving = true);
+    try {
+      final exportBytes = await LayerComposer.compose(bytes, _textLayers, imageLayers: _imageLayers);
+      await Gal.putImageBytes(
+        exportBytes,
+        name: 'AI_Studio_' + DateTime.now().millisecondsSinceEpoch.toString(),
+      );
+      if (!mounted) return;
+      setState(() => _status = 'تم حفظ التصميم في الصور');
+      _message('تم حفظ التصميم في مكتبة الصور');
+    } catch (_) {
+      _message('تعذر الحفظ. راجع إذن إضافة الصور في إعدادات iPhone.');
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  bool _hasAny(String value, List<String> words) =>
+      words.any((word) => value.contains(word));
+
+  Future<void> _runAiCommand() async {
+    final prompt = _promptController.text.trim();
+    if (prompt.isEmpty || _busy) return;
+    final normalized = prompt.toLowerCase();
+
+    if (_hasAny(normalized, ['اختار صورة', 'اختر صورة', 'افتح الصور', 'صورة جديدة', 'gallery'])) {
+      await _pickImage();
+      return;
+    }
+    if (_hasAny(normalized, ['احفظ', 'حفظ', 'نزّل', 'تنزيل', 'save', 'download'])) {
+      await _saveImage();
+      return;
+    }
+    if (_hasAny(normalized, ['افتح المحرر', 'التعديل اليدوي', 'محرر الصور', 'قص الصورة', 'crop', 'edit manually'])) {
+      await _openEditor();
+      return;
+    }
+    if (_hasAny(normalized, ['ضبط الصورة', 'ظبط الصورة', 'الإضاءة', 'السطوع', 'التباين', 'تشبع الألوان', 'adjustments'])) {
+      await _openAdjustments();
+      return;
+    }
+    if (_hasAny(normalized, ['قالب', 'تصميم جاهز', 'template', 'بوستر', 'ملصق'])) {
+      await _openTemplates();
+      return;
+    }
+    if (_currentImageBytes == null) {
+      _message('ارفع صورة أولًا، أو اختر قالبًا من استوديو التصميم.');
+      return;
+    }
+    if (await _applyLocalImageCommand(normalized)) {
+      return;
+    }
+    if (_aiBackendUrl.isEmpty) {
+      _message(
+        'تنفيذ تعديل AI يحتاج ربط خادم آمن. لا تضع مفتاح API داخل التطبيق. '
+        'الأوامر المحلية مثل فتح المحرر والقوالب والحفظ تعمل بالفعل.',
+      );
+      return;
+    }
+    final allowUpload = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('إرسال الصورة لخدمة الذكاء الاصطناعي؟'),
+        content: const Text(
+          'سيتم إرسال الصورة الحالية والأمر المكتوب إلى خادم AI لمعالجتهما. '
+          'لا تتابع إذا كانت الصورة تحتوي على معلومات خاصة لا تريد مشاركتها.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('إلغاء'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('موافق وإرسال'),
+          ),
+        ],
+      ),
+    );
+    if (allowUpload != true || !mounted) return;
+    await _sendPromptToBackend(prompt);
+  }
+
+
+  Future<bool> _applyLocalImageCommand(String command) async {
+    final source = _currentImageBytes;
+    if (source == null) return false;
+
+    String? operation;
+    String? completedLabel;
+
+    if (_hasAny(command, ['تفتيح', 'افتح الصورة', 'زود الإضاءة', 'أكثر سطوع', 'brighten', 'brighter'])) {
+      operation = 'brighten';
+      completedLabel = 'تم تفتيح الصورة';
+    } else if (_hasAny(command, ['تغميق', 'قلل الإضاءة', 'أغمق', 'darken', 'darker'])) {
+      operation = 'darken';
+      completedLabel = 'تم تغميق الصورة';
+    } else if (_hasAny(command, ['التباين', 'زود التباين', 'contrast'])) {
+      operation = 'contrast';
+      completedLabel = 'تم تحسين التباين';
+    } else if (_hasAny(command, ['التشبع', 'الألوان أقوى', 'زود الألوان', 'saturation'])) {
+      operation = 'saturation';
+      completedLabel = 'تم تعزيز تشبع الألوان';
+    } else if (_hasAny(command, ['أبيض وأسود', 'ابيض واسود', 'رمادي', 'grayscale', 'black and white'])) {
+      operation = 'grayscale';
+      completedLabel = 'تم تحويل الصورة إلى أبيض وأسود';
+    } else if (_hasAny(command, ['سيبيا', 'sepia'])) {
+      operation = 'sepia';
+      completedLabel = 'تم تطبيق تأثير سيبيا';
+    } else if (_hasAny(command, ['اعكس الصورة', 'اقلب أفقي', 'انعكاس أفقي', 'flip horizontal', 'mirror'])) {
+      operation = 'flip';
+      completedLabel = 'تم عكس الصورة أفقيًا';
+    } else if (_hasAny(command, ['لف الصورة', 'تدوير 90', 'دور الصورة', 'rotate 90'])) {
+      operation = 'rotate';
+      completedLabel = 'تم تدوير الصورة 90 درجة';
+    }
+
+    if (operation == null || completedLabel == null) return false;
+
+    setState(() {
+      _busy = true;
+      _status = 'جاري تطبيق التعديل محليًا...';
+    });
+    try {
+      final output = await compute<Map<String, Object?>, Uint8List>(
+        processImageInBackground,
+        <String, Object?>{
+          'source': source,
+          'options': <String, Object?>{'operation': operation},
+        },
+      );
+      if (!mounted) return true;
+      _setEditedImage(output, completedLabel);
+      _promptController.clear();
+      _message(completedLabel);
+    } catch (error) {
+      _message('تعذر تطبيق التعديل المحلي: ' + error.toString());
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+    return true;
+  }
+
+  Future<void> _sendPromptToBackend(String prompt) async {
+    final imageBytes = _currentImageBytes;
+    if (imageBytes == null) return;
+    final endpoint = Uri.tryParse(_aiBackendUrl);
+    if (endpoint == null ||
+        !endpoint.hasScheme ||
+        (endpoint.scheme != 'https' && endpoint.scheme != 'http')) {
+      _message('عنوان خادم AI غير صالح. راجع إعداد AI_BACKEND_URL.');
+      return;
+    }
+
+    setState(() {
+      _busy = true;
+      _status = 'جاري تنفيذ أمر الذكاء الاصطناعي...';
+    });
+    try {
+      final aiInputBytes = await LayerComposer.compose(
+        imageBytes,
+        _textLayers,
+        imageLayers: _imageLayers,
+      );
+      String imageSubtype = 'jpeg';
+      String imageExtension = 'jpg';
+      if (aiInputBytes.length >= 12 &&
+          aiInputBytes[0] == 0x89 &&
+          aiInputBytes[1] == 0x50 &&
+          aiInputBytes[2] == 0x4E &&
+          aiInputBytes[3] == 0x47) {
+        imageSubtype = 'png';
+        imageExtension = 'png';
+      } else if (aiInputBytes.length >= 12 &&
+          String.fromCharCodes(aiInputBytes.sublist(0, 4)) == 'RIFF' &&
+          String.fromCharCodes(aiInputBytes.sublist(8, 12)) == 'WEBP') {
+        imageSubtype = 'webp';
+        imageExtension = 'webp';
+      }
+      final request = http.MultipartRequest('POST', endpoint)
+        ..fields['prompt'] = prompt
+        ..files.add(
+          http.MultipartFile.fromBytes(
+            'image',
+            aiInputBytes,
+            filename: 'source-image.$imageExtension',
+            contentType: MediaType('image', imageSubtype),
+          ),
+        );
+      final response = await request.send().timeout(const Duration(seconds: 120));
+      final result = await response.stream.toBytes();
+      if (!mounted) return;
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        final body = String.fromCharCodes(result);
+        throw Exception(
+          'خادم AI أعاد ' + response.statusCode.toString() + ': ' +
+          (body.length > 180 ? body.substring(0, 180) : body),
+        );
+      }
+      if (result.isEmpty) throw Exception('الخادم أعاد صورة فارغة');
+      final contentType = response.headers['content-type'] ?? '';
+      if (!contentType.startsWith('image/')) {
+        throw Exception('استجابة الخادم يجب أن تكون ملف صورة مباشرًا');
+      }
+      _setEditedImage(result, 'اكتمل تعديل AI');
+      setState(() {
+        _textLayers = <TextDesignLayer>[];
+        _imageLayers = <ImageDesignLayer>[];
+      });
+      _promptController.clear();
+      _message('تم تنفيذ التعديل واستلام الصورة الجديدة');
+    } catch (error) {
+      _message('تعذر تنفيذ الأمر: ' + error.toString());
+      if (mounted) setState(() => _status = 'تعذر تنفيذ الأمر');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<Uint8List> _renderPreset(DesignPreset preset) async {
+    const width = 1080.0;
+    final height = preset.title == 'قصة أو إعلان' ? 1920.0 : 1350.0;
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder, Rect.fromLTWH(0, 0, width, height));
+    canvas.scale(1, height / 1350.0);
+    final background = Paint()
+      ..shader = ui.Gradient.linear(
+        const Offset(0, 0),
+        const Offset(width, height),
+        [preset.start, preset.end],
+      );
+    canvas.drawRect(const Rect.fromLTWH(0, 0, width, height), background);
+    final accent = Paint()..color = Colors.white.withValues(alpha: 0.10);
+    canvas.drawCircle(const Offset(930, 180), 260, accent);
+    canvas.drawCircle(const Offset(80, 1120), 330, accent);
+    final panel = Paint()..color = Colors.black.withValues(alpha: 0.16);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        const Rect.fromLTWH(70, 690, 940, 500),
+        const Radius.circular(48),
+      ),
+      panel,
+    );
+    _drawText(canvas, preset.heading, const Rect.fromLTWH(105, 785, 870, 180),
+        fontSize: 76, color: Colors.white, weight: FontWeight.bold);
+    _drawText(canvas, preset.caption, const Rect.fromLTWH(105, 985, 870, 110),
+        fontSize: 42, color: Colors.white.withValues(alpha: 0.90),
+        weight: FontWeight.w500);
+    _drawText(canvas, 'AI STUDIO  •  YOUR CREATIVE SPACE',
+        const Rect.fromLTWH(105, 1150, 870, 55),
+        fontSize: 24, color: Colors.white.withValues(alpha: 0.75),
+        weight: FontWeight.w600, direction: TextDirection.ltr);
+    final picture = recorder.endRecording();
+    final image = await picture.toImage(width.toInt(), height.toInt());
+    final data = await image.toByteData(format: ui.ImageByteFormat.png);
+    image.dispose();
+    if (data == null) throw Exception('تعذر إنشاء القالب');
+    return data.buffer.asUint8List();
+  }
+
+  void _drawText(Canvas canvas, String text, Rect rect, {
+    required double fontSize,
+    required Color color,
+    required FontWeight weight,
+    TextDirection direction = TextDirection.rtl,
+  }) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: text,
+        style: TextStyle(
+          color: color,
+          fontSize: fontSize,
+          fontWeight: weight,
+          height: 1.25,
+        ),
+      ),
+      textDirection: direction,
+      textAlign: TextAlign.center,
+      maxLines: 3,
+    )..layout(maxWidth: rect.width);
+    painter.paint(canvas,
+        Offset(rect.left, rect.top + (rect.height - painter.height) / 2));
+  }
+
+  Future<void> _openTemplates() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (context) => TemplateGalleryScreen(
+          onSelect: (preset) async {
+            Navigator.of(context).pop();
+            try {
+              final bytes = await _renderPreset(preset);
+              if (!mounted) return;
+              _undoStack.clear();
+              _redoStack.clear();
+              setState(() {
+                _currentImageBytes = bytes;
+                _originalImageBytes = bytes;
+                _currentProjectId = null;
+                _currentProjectName = preset.title;
+                _textLayers = <TextDesignLayer>[];
+                _status = 'قالب جديد: ' + preset.title;
+              });
+              _message('تم إنشاء القالب. افتح المحرر لتغيير النصوص وإضافة الصور.');
+              await _openEditor();
+            } catch (_) {
+              _message('تعذر إنشاء القالب');
+            }
+          },
+        ),
+      ),
+    );
+  }
+
+  void _message(String value) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(value, textAlign: TextAlign.center),
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: _surface,
+        ),
+      );
+  }
+
+  Widget _featureTile({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required VoidCallback onTap,
+  }) =>
+      InkWell(
+        onTap: _busy || _saving ? null : onTap,
+        borderRadius: BorderRadius.circular(20),
+        child: Container(
+          padding: const EdgeInsets.all(15),
+          decoration: BoxDecoration(
+            color: _surface,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(icon, color: _purple, size: 27),
+              const SizedBox(height: 13),
+              Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
+              const SizedBox(height: 4),
+              Text(subtitle, style: TextStyle(
+                color: Colors.white.withValues(alpha: 0.58), fontSize: 11)),
+            ],
+          ),
+        ),
+      );
+
+  Widget _buildPromptBox() => Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: _surface,
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(color: _purple.withValues(alpha: 0.35)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Row(children: [
+              Icon(Icons.auto_awesome, color: _purple),
+              SizedBox(width: 8),
+              Text('مساعد الذكاء الاصطناعي',
+                  style: TextStyle(fontWeight: FontWeight.bold)),
+            ]),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _promptController,
+              minLines: 1,
+              maxLines: 3,
+              textDirection: TextDirection.rtl,
+              textInputAction: TextInputAction.send,
+              onSubmitted: (_) => _runAiCommand(),
+              decoration: InputDecoration(
+                hintText: 'اكتب أمرًا... مثال: اجعل الصورة إعلانًا احترافيًا',
+                hintStyle: TextStyle(
+                    color: Colors.white.withValues(alpha: 0.42), fontSize: 13),
+                filled: true,
+                fillColor: const Color(0xFF17151F),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: BorderSide.none,
+                ),
+                suffixIcon: IconButton(
+                  onPressed: _busy ? null : _runAiCommand,
+                  icon: const Icon(Icons.send_rounded, color: _purple),
+                ),
+              ),
+            ),
+            const SizedBox(height: 7),
+            Text(
+              'أوامر المحرر والقوالب والحفظ تعمل محليًا. تعديلات AI تحتاج خادمًا آمنًا.',
+              textDirection: TextDirection.rtl,
+              style: TextStyle(color: Colors.white.withValues(alpha: 0.48),
+                  fontSize: 10),
+            ),
+          ],
+        ),
+      );
+
+  Widget _buildPreview() {
+    final bytes = _currentImageBytes;
+    if (bytes == null) {
+      return Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(vertical: 34, horizontal: 22),
+        decoration: BoxDecoration(
+          color: _surface,
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
+        ),
+        child: Column(children: [
+          Container(
+            width: 82,
+            height: 82,
+            decoration: BoxDecoration(
+              color: _purple.withValues(alpha: 0.15),
+              borderRadius: BorderRadius.circular(25),
+            ),
+            child: const Icon(Icons.add_photo_alternate_outlined,
+                color: _purple, size: 42),
+          ),
+          const SizedBox(height: 15),
+          const Text('ابدأ مشروعك الإبداعي',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 7),
+          Text('اختر صورة من جهازك أو ابدأ بقالب تصميم جاهز.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.white.withValues(alpha: 0.55))),
+          const SizedBox(height: 18),
+          FilledButton.icon(
+            onPressed: _pickImage,
+            icon: const Icon(Icons.photo_library_outlined),
+            label: const Text('اختيار صورة'),
+            style: FilledButton.styleFrom(backgroundColor: _purple),
+          ),
+        ]),
+      );
+    }
+    return Container(
+      height: 310,
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: _surface,
+        borderRadius: BorderRadius.circular(24),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final canvasSize = Size(constraints.maxWidth, 310);
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              Image.memory(bytes, fit: BoxFit.contain,
+                errorBuilder: (_, __, ___) =>
+                    const Center(child: Text('تعذر عرض الصورة'))),
+              for (final layer in _imageLayers)
+                Positioned(
+                  left: layer.x * canvasSize.width,
+                  top: layer.y * canvasSize.height,
+                  width: layer.width * canvasSize.width,
+                  height: layer.height * canvasSize.height,
+                  child: GestureDetector(
+                    onPanUpdate: (details) => _moveImageLayer(
+                      layer.id, details.delta.dx, details.delta.dy, canvasSize),
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        border: Border.all(color: _purple.withValues(alpha: 0.75)),
+                      ),
+                      child: Image.memory(
+                        base64Decode(layer.assetBase64),
+                        fit: BoxFit.contain,
+                      ),
+                    ),
+                  ),
+                ),
+              for (final layer in _textLayers)
+                Positioned(
+                  left: layer.x * canvasSize.width,
+                  top: layer.y * canvasSize.height,
+                  child: GestureDetector(
+                    onPanUpdate: (details) => _moveTextLayer(
+                      layer.id, details.delta.dx, details.delta.dy, canvasSize),
+                    onDoubleTap: () => _addTextLayer(existing: layer),
+                    child: Container(
+                      constraints: BoxConstraints(maxWidth: canvasSize.width * 0.82),
+                      padding: const EdgeInsets.all(5),
+                      decoration: BoxDecoration(
+                        border: Border.all(color: _purple.withValues(alpha: 0.65)),
+                        color: Colors.black.withValues(alpha: 0.12),
+                      ),
+                      child: Text(
+                        layer.text,
+                        textDirection: TextDirection.rtl,
+                        style: TextStyle(
+                          color: Color(int.parse(layer.color.substring(1), radix: 16)),
+                          fontSize: layer.fontSize.clamp(12, 38),
+                          fontWeight: layer.bold ? FontWeight.bold : FontWeight.normal,
+                          shadows: const [Shadow(color: Colors.black87, blurRadius: 5)],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(
+          title: const Row(children: [
+            Icon(Icons.auto_awesome, color: _purple),
+            SizedBox(width: 9),
+            Text('AI Studio', style: TextStyle(fontWeight: FontWeight.bold)),
+          ]),
+          actions: [
+            if (_currentImageBytes != null) ...[
+              IconButton(
+                tooltip: 'تراجع',
+                onPressed: _undoStack.isEmpty ? null : _undoEdit,
+                icon: const Icon(Icons.undo_rounded),
+              ),
+              IconButton(
+                tooltip: 'إعادة',
+                onPressed: _redoStack.isEmpty ? null : _redoEdit,
+                icon: const Icon(Icons.redo_rounded),
+              ),
+              IconButton(
+                tooltip: 'استعادة الأصل',
+                onPressed: _resetToOriginal,
+                icon: const Icon(Icons.restart_alt_rounded),
+              ),
+              IconButton(
+                tooltip: 'حفظ',
+                onPressed: _saveImage,
+                icon: const Icon(Icons.download_rounded),
+              ),
+            ],
+            IconButton(
+              tooltip: 'مشاريعي',
+              onPressed: _busy || _saving ? null : _openProjectLibrary,
+              icon: const Icon(Icons.folder_open_rounded),
+            ),
+            const SizedBox(width: 6),
+          ],
+        ),
+        body: SafeArea(
+          child: Stack(children: [
+            ListView(
+              padding: const EdgeInsets.fromLTRB(16, 6, 16, 28),
+              children: [
+                Text('مساحة واحدة لكل أفكارك',
+                    textDirection: TextDirection.rtl,
+                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                        fontWeight: FontWeight.bold)),
+                const SizedBox(height: 5),
+                Text('حرّر يدويًا، صمّم من القوالب، أو استخدم أوامر AI.',
+                    textDirection: TextDirection.rtl,
+                    style: TextStyle(color: Colors.white.withValues(alpha: 0.58))),
+                const SizedBox(height: 18),
+                _buildPromptBox(),
+                const SizedBox(height: 16),
+                _buildPreview(),
+                const SizedBox(height: 10),
+                Text(_status, textDirection: TextDirection.rtl,
+                    style: TextStyle(color: Colors.white.withValues(alpha: 0.48),
+                        fontSize: 11)),
+                const SizedBox(height: 18),
+                const Text('أدوات الاستوديو', textDirection: TextDirection.rtl,
+                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 11),
+                GridView.count(
+                  crossAxisCount: 2,
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  mainAxisSpacing: 10,
+                  crossAxisSpacing: 10,
+                  childAspectRatio: 1.35,
+                  children: [
+                    _featureTile(icon: Icons.tune_rounded, title: 'محرر الصور',
+                        subtitle: 'قص، نصوص، رسم، فلاتر وعناصر',
+                        onTap: _openEditor),
+                    _featureTile(icon: Icons.dashboard_customize_rounded,
+                        title: 'قوالب التصميم',
+                        subtitle: 'منشورات وقصص وملصقات',
+                        onTap: _openTemplates),
+                    _featureTile(icon: Icons.tune_rounded,
+                        title: 'ضبط الصورة',
+                        subtitle: 'إضاءة وتباين وتشبع الألوان',
+                        onTap: _openAdjustments),
+                    _featureTile(icon: Icons.layers_rounded,
+                        title: 'طبقات التصميم',
+                        subtitle: 'إضافة النصوص وتحريكها وتعديلها',
+                        onTap: _manageLayers),
+                    _featureTile(icon: Icons.photo_library_outlined,
+                        title: 'اختيار صورة',
+                        subtitle: 'استيراد من مكتبة الصور',
+                        onTap: _pickImage),
+                    _featureTile(icon: Icons.save_rounded,
+                        title: 'حفظ المشروع',
+                        subtitle: 'الاحتفاظ به للمتابعة لاحقًا',
+                        onTap: _saveProject),
+                    _featureTile(icon: Icons.folder_open_rounded,
+                        title: 'مشاريعي',
+                        subtitle: 'فتح أو حذف تصميم محفوظ',
+                        onTap: _openProjectLibrary),
+                    _featureTile(icon: Icons.save_alt_rounded,
+                        title: 'تصدير الصورة',
+                        subtitle: 'حفظ النتيجة في الصور',
+                        onTap: _saveImage),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                OutlinedButton.icon(
+                  onPressed: () => _pickImage(source: ImageSource.camera),
+                  icon: const Icon(Icons.camera_alt_outlined),
+                  label: const Text('التقاط صورة بالكاميرا'),
+                ),
+              ],
+            ),
+            if (_busy || _saving)
+              Positioned.fill(
+                child: ColoredBox(
+                  color: Colors.black.withValues(alpha: 0.72),
+                  child: Center(child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const CircularProgressIndicator(color: _purple),
+                      const SizedBox(height: 14),
+                      Text(_saving ? 'جاري حفظ الصورة...' : 'جاري تنفيذ الأمر...'),
+                    ],
+                  )),
+                ),
+              ),
+          ]),
+        ),
+      );
+}
+
+class ProjectLibraryScreen extends StatefulWidget {
+  const ProjectLibraryScreen({super.key});
+
+  @override
+  State<ProjectLibraryScreen> createState() => _ProjectLibraryScreenState();
+}
+
+class _ProjectLibraryScreenState extends State<ProjectLibraryScreen> {
+  late Future<List<SavedDesignProject>> _projects;
+
+  @override
+  void initState() {
+    super.initState();
+    _projects = ProjectStorage.list();
+  }
+
+  void _refresh() => setState(() => _projects = ProjectStorage.list());
+
+  Future<void> _delete(SavedDesignProject project) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('حذف المشروع؟'),
+        content: Text('سيتم حذف «${project.name}» من مشاريعي على هذا الجهاز.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context, false),
+              child: const Text('إلغاء')),
+          FilledButton(onPressed: () => Navigator.pop(context, true),
+              child: const Text('حذف')),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    await ProjectStorage.delete(project);
+    if (mounted) _refresh();
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('مشاريعي')),
+    body: FutureBuilder<List<SavedDesignProject>>(
+      future: _projects,
+      builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (snapshot.hasError) {
+          return const Center(child: Text('تعذر قراءة المشاريع المحفوظة'));
+        }
+        final projects = snapshot.data ?? const <SavedDesignProject>[];
+        if (projects.isEmpty) {
+          return const Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.folder_open_outlined, size: 54, color: Colors.white54),
+                SizedBox(height: 12),
+                Text('لا توجد مشاريع محفوظة بعد'),
+                SizedBox(height: 6),
+                Text('احفظ تصميمك ليظهر هنا',
+                    style: TextStyle(color: Colors.white54)),
+              ],
+            ),
+          );
+        }
+        return ListView.separated(
+          padding: const EdgeInsets.all(16),
+          itemCount: projects.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 10),
+          itemBuilder: (context, index) {
+            final project = projects[index];
+            return FutureBuilder<Uint8List>(
+              future: ProjectStorage.readImage(project),
+              builder: (context, imageSnapshot) => ListTile(
+                tileColor: const Color(0xFF201D2B),
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16)),
+                leading: ClipRRect(
+                  borderRadius: BorderRadius.circular(9),
+                  child: SizedBox(
+                    width: 54,
+                    height: 54,
+                    child: imageSnapshot.hasData
+                        ? Image.memory(imageSnapshot.data!, fit: BoxFit.cover)
+                        : const ColoredBox(
+                            color: Color(0xFF302B40),
+                            child: Icon(Icons.image_outlined),
+                          ),
+                  ),
+                ),
+                title: Text(project.name, maxLines: 1,
+                    overflow: TextOverflow.ellipsis),
+                subtitle: Text(
+                  '${project.updatedAt.toLocal().toString().substring(0, 16)}',
+                  style: const TextStyle(color: Colors.white54, fontSize: 11),
+                ),
+                onTap: () => Navigator.pop(context, project),
+                trailing: IconButton(
+                  tooltip: 'حذف',
+                  icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
+                  onPressed: () => _delete(project),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    ),
+  );
+}
+
+class TemplateGalleryScreen extends StatelessWidget {
+  const TemplateGalleryScreen({super.key, required this.onSelect});
+  final ValueChanged<DesignPreset> onSelect;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(title: const Text('قوالب التصميم')),
+        body: ListView.separated(
+          padding: const EdgeInsets.all(16),
+          itemCount: _presets.length,
+          separatorBuilder: (_, __) => const SizedBox(height: 14),
+          itemBuilder: (context, index) {
+            final preset = _presets[index];
+            return InkWell(
+              onTap: () => onSelect(preset),
+              borderRadius: BorderRadius.circular(22),
+              child: Container(
+                height: 190,
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [preset.start, preset.end],
+                  ),
+                  borderRadius: BorderRadius.circular(22),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Icon(preset.icon, color: Colors.white, size: 30),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(preset.heading, textDirection: TextDirection.rtl,
+                            style: const TextStyle(color: Colors.white,
+                                fontSize: 23, fontWeight: FontWeight.bold)),
+                        const SizedBox(height: 5),
+                        Text(preset.title + ' • ' + preset.subtitle,
+                            textDirection: TextDirection.rtl,
+                            style: TextStyle(
+                                color: Colors.white.withValues(alpha: 0.8))),
+                      ],
+                    ),
+                    const Align(
+                      alignment: Alignment.centerLeft,
+                      child: Icon(Icons.arrow_forward_rounded,
+                          color: Colors.white),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+      );
+}
+
+class ImageAdjustmentSettings {
+  const ImageAdjustmentSettings({
+    required this.brightness,
+    required this.contrast,
+    required this.saturation,
+  });
+
+  final double brightness;
+  final double contrast;
+  final double saturation;
+}
+
+class ImageAdjustmentsScreen extends StatefulWidget {
+  const ImageAdjustmentsScreen({super.key, required this.imageBytes});
+
+  final Uint8List imageBytes;
+
+  @override
+  State<ImageAdjustmentsScreen> createState() => _ImageAdjustmentsScreenState();
+}
+
+class _ImageAdjustmentsScreenState extends State<ImageAdjustmentsScreen> {
+  double _brightness = 1;
+  double _contrast = 1;
+  double _saturation = 1;
+
+  void _reset() {
+    setState(() {
+      _brightness = 1;
+      _contrast = 1;
+      _saturation = 1;
+    });
+  }
+
+  Widget _adjustmentSlider({
+    required String title,
+    required double value,
+    required double min,
+    required double max,
+    required ValueChanged<double> onChanged,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
+            Text(value.toStringAsFixed(2),
+                style: const TextStyle(color: Color(0xFFB99AFF))),
+          ],
+        ),
+        Slider(
+          value: value,
+          min: min,
+          max: max,
+          onChanged: onChanged,
+          activeColor: const Color(0xFF9B70FF),
+        ),
+      ],
+    );
+  }
+
+  List<double> _previewColorMatrix() {
+    final s = _saturation;
+    final c = _contrast;
+    final offset = 128 * (1 - c) + (_brightness - 1) * 255;
+    return <double>[
+      (0.213 + 0.787 * s) * c,
+      (0.715 - 0.715 * s) * c,
+      (0.072 - 0.072 * s) * c,
+      0,
+      offset,
+      (0.213 - 0.213 * s) * c,
+      (0.715 + 0.285 * s) * c,
+      (0.072 - 0.072 * s) * c,
+      0,
+      offset,
+      (0.213 - 0.213 * s) * c,
+      (0.715 - 0.715 * s) * c,
+      (0.072 + 0.928 * s) * c,
+      0,
+      offset,
+      0, 0, 0, 1, 0,
+    ];
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('ضبط الصورة'),
+        actions: [
+          TextButton(onPressed: _reset, child: const Text('إعادة ضبط')),
+          const SizedBox(width: 8),
+        ],
+      ),
+      body: SafeArea(
+        child: Column(
+          children: [
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(20),
+                  child: Container(
+                    width: double.infinity,
+                    color: const Color(0xFF201D2B),
+                    alignment: Alignment.center,
+                    child: ColorFiltered(
+                      colorFilter: ColorFilter.matrix(_previewColorMatrix()),
+                      child: Image.memory(widget.imageBytes, fit: BoxFit.contain),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 12),
+              decoration: const BoxDecoration(
+                color: Color(0xFF201D2B),
+                borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+              ),
+              child: Column(
+                children: [
+                  _adjustmentSlider(
+                    title: 'الإضاءة',
+                    value: _brightness,
+                    min: 0.4,
+                    max: 1.8,
+                    onChanged: (v) => setState(() => _brightness = v),
+                  ),
+                  _adjustmentSlider(
+                    title: 'التباين',
+                    value: _contrast,
+                    min: 0.4,
+                    max: 1.8,
+                    onChanged: (v) => setState(() => _contrast = v),
+                  ),
+                  _adjustmentSlider(
+                    title: 'تشبع الألوان',
+                    value: _saturation,
+                    min: 0,
+                    max: 2,
+                    onChanged: (v) => setState(() => _saturation = v),
+                  ),
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      onPressed: () => Navigator.of(context).pop(
+                        ImageAdjustmentSettings(
+                          brightness: _brightness,
+                          contrast: _contrast,
+                          saturation: _saturation,
+                        ),
+                      ),
+                      icon: const Icon(Icons.check_rounded),
+                      label: const Text('تطبيق التعديلات'),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xFF9B70FF),
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+

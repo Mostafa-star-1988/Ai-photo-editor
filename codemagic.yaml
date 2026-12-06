@@ -1,6 +1,6 @@
 workflows:
   ios-ipa-unsigned:
-    name: AI Photo Editor - iOS IPA
+    name: AI Studio - iOS IPA
     max_build_duration: 60
     instance_type: mac_mini_m2
 
@@ -15,58 +15,29 @@ workflows:
           set -e
           flutter --version
           xcodebuild -version
-          test -f Pubspec.yaml || test -f pubspec.yaml
-
-      - name: Normalize Flutter project names
-        script: |
-          set -e
-
-          if [ -f Pubspec.yaml ] && [ ! -f pubspec.yaml ]; then
-            mv Pubspec.yaml Pubspec_case_tmp.yaml
-            mv Pubspec_case_tmp.yaml pubspec.yaml
-          fi
-
-          if [ -d Lib ] && [ ! -d lib ]; then
-            mv Lib Lib_case_tmp
-            mv Lib_case_tmp lib
-          fi
-
-          if [ -f lib/Main.dart ] && [ ! -f lib/main.dart ]; then
-            mv lib/Main.dart main_case_tmp.dart
-            mv main_case_tmp.dart lib/main.dart
-          fi
+          test -s pubspec.yaml
+          test -s lib/main.dart
 
       - name: Generate a fresh iOS Xcode project
         script: |
           set -Eeuo pipefail
           set -x
           trap 'status=$?; echo "FAILED at line $LINENO (exit $status)"; exit $status' ERR
-
-          echo "Checking original Flutter application files"
-          test -s pubspec.yaml
-          test -s lib/main.dart
           PUBSPEC_BEFORE="$(shasum -a 256 pubspec.yaml | awk '{print $1}')"
           MAIN_BEFORE="$(shasum -a 256 lib/main.dart | awk '{print $1}')"
-
-          echo "Removing only the incomplete iOS platform folder"
           rm -rf ios Ios
-
-          echo "Generating iOS platform files in the existing app without overwriting source files"
           flutter create --platforms=ios --project-name ai_photo_editor --org com.prayerazan --no-pub .
-
-          echo "Verifying generated Xcode project"
+          # Use an Apple-safe bundle identifier (no underscore).
+          sed -i '' 's/com\.prayerazan\.ai_photo_editor/com.prayerazan.aiphotoeditor/g' ios/Runner.xcodeproj/project.pbxproj
+          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName AI Studio" ios/Runner/Info.plist || /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string AI Studio" ios/Runner/Info.plist
           test -s ios/Runner.xcodeproj/project.pbxproj
           test -f ios/Runner/Info.plist
-
-          echo "Confirming application source files were preserved"
           PUBSPEC_AFTER="$(shasum -a 256 pubspec.yaml | awk '{print $1}')"
           MAIN_AFTER="$(shasum -a 256 lib/main.dart | awk '{print $1}')"
           test "$PUBSPEC_BEFORE" = "$PUBSPEC_AFTER"
           test "$MAIN_BEFORE" = "$MAIN_AFTER"
 
-          echo "iOS Xcode project generated and original app files preserved"
-
-      - name: Clean project and resolve packages
+      - name: Resolve packages
         script: |
           set -e
           flutter clean
@@ -79,17 +50,23 @@ workflows:
           /usr/libexec/PlistBuddy -c "Add :NSPhotoLibraryAddUsageDescription string نحتاج حفظ الصور المعدلة" ios/Runner/Info.plist || true
           /usr/libexec/PlistBuddy -c "Add :NSCameraUsageDescription string نحتاج الكاميرا لالتقاط الصور" ios/Runner/Info.plist || true
 
-      - name: Analyze Flutter application source
+      - name: Run Flutter tests
         script: |
           set -e
-          flutter analyze --no-fatal-infos --no-fatal-warnings lib
+          flutter test --reporter expanded
+
+      - name: Analyze Flutter application
+        script: |
+          set -e
+          flutter analyze --no-fatal-infos --no-fatal-warnings lib test
 
       - name: Build iOS without signing
         script: |
           set -e
-          flutter build ios --release --no-codesign
+          AI_BACKEND_URL_VALUE="${AI_BACKEND_URL:-}"
+          flutter build ios --release --no-codesign --dart-define="AI_BACKEND_URL=$AI_BACKEND_URL_VALUE"
 
-      - name: Create unsigned IPA
+      - name: Package unsigned IPA
         script: |
           set -e
           mkdir -p build/ios/ipa/Payload

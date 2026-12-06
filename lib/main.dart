@@ -472,6 +472,92 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
     });
   }
 
+  Future<void> _editImageLayer(ImageDesignLayer layer) async {
+    double width = layer.width;
+    double height = layer.height;
+    double rotation = layer.rotation;
+    final updated = await showDialog<ImageDesignLayer>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('خصائص طبقة الصورة'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('العرض: ${(width * 100).round()}%'),
+                Slider(
+                  value: width.clamp(0.08, 1.0),
+                  min: 0.08,
+                  max: 1,
+                  onChanged: (value) => setDialogState(() => width = value),
+                ),
+                Text('الارتفاع: ${(height * 100).round()}%'),
+                Slider(
+                  value: height.clamp(0.08, 1.0),
+                  min: 0.08,
+                  max: 1,
+                  onChanged: (value) => setDialogState(() => height = value),
+                ),
+                Text('الدوران: ${(rotation * 180 / 3.141592653589793).round()}°'),
+                Slider(
+                  value: rotation.clamp(-3.141592653589793, 3.141592653589793),
+                  min: -3.141592653589793,
+                  max: 3.141592653589793,
+                  onChanged: (value) => setDialogState(() => rotation = value),
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('إلغاء'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(
+                dialogContext,
+                layer.copyWith(width: width, height: height, rotation: rotation),
+              ),
+              child: const Text('تطبيق'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (updated == null || !mounted) return;
+    setState(() {
+      _imageLayers = _imageLayers
+          .map((item) => item.id == updated.id ? updated : item)
+          .toList();
+      _status = 'تم تحديث خصائص طبقة الصورة';
+    });
+  }
+
+  void _moveTextLayerOrder(String id, int direction) {
+    final index = _textLayers.indexWhere((layer) => layer.id == id);
+    final next = index + direction;
+    if (index < 0 || next < 0 || next >= _textLayers.length) return;
+    setState(() {
+      final items = [..._textLayers];
+      final item = items.removeAt(index);
+      items.insert(next, item);
+      _textLayers = items;
+    });
+  }
+
+  void _moveImageLayerOrder(String id, int direction) {
+    final index = _imageLayers.indexWhere((layer) => layer.id == id);
+    final next = index + direction;
+    if (index < 0 || next < 0 || next >= _imageLayers.length) return;
+    setState(() {
+      final items = [..._imageLayers];
+      final item = items.removeAt(index);
+      items.insert(next, item);
+      _imageLayers = items;
+    });
+  }
+
   void _moveImageLayer(String id, double dx, double dy, Size canvasSize) {
     if (canvasSize.width <= 0 || canvasSize.height <= 0) return;
     setState(() {
@@ -538,26 +624,60 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
                     Navigator.pop(sheetContext);
                     _addTextLayer(existing: layer);
                   },
-                  trailing: IconButton(
-                    icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
-                    onPressed: () {
-                      setState(() => _textLayers = _textLayers.where((item) => item.id != layer.id).toList());
-                      Navigator.pop(sheetContext);
-                      _manageLayers();
-                    },
+                  trailing: Wrap(
+                    spacing: 0,
+                    children: [
+                      IconButton(
+                        tooltip: 'رفع الطبقة',
+                        icon: const Icon(Icons.arrow_upward_rounded),
+                        onPressed: () => _moveTextLayerOrder(layer.id, 1),
+                      ),
+                      IconButton(
+                        tooltip: 'خفض الطبقة',
+                        icon: const Icon(Icons.arrow_downward_rounded),
+                        onPressed: () => _moveTextLayerOrder(layer.id, -1),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
+                        onPressed: () {
+                          setState(() => _textLayers = _textLayers.where((item) => item.id != layer.id).toList());
+                          Navigator.pop(sheetContext);
+                          _manageLayers();
+                        },
+                      ),
+                    ],
                   ),
                 )),
               ..._imageLayers.map((layer) => ListTile(
                 leading: const Icon(Icons.image_outlined),
                 title: const Text('طبقة صورة'),
-                subtitle: Text('العرض: ${(layer.width * 100).round()}%'),
-                trailing: IconButton(
-                  icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
-                  onPressed: () {
-                    setState(() => _imageLayers = _imageLayers.where((item) => item.id != layer.id).toList());
-                    Navigator.pop(sheetContext);
-                    _manageLayers();
-                  },
+                subtitle: Text('العرض: ${(layer.width * 100).round()}% • اضغط لتغيير الحجم والدوران'),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  _editImageLayer(layer);
+                },
+                trailing: Wrap(
+                  spacing: 0,
+                  children: [
+                    IconButton(
+                      tooltip: 'رفع الطبقة',
+                      icon: const Icon(Icons.arrow_upward_rounded),
+                      onPressed: () => _moveImageLayerOrder(layer.id, 1),
+                    ),
+                    IconButton(
+                      tooltip: 'خفض الطبقة',
+                      icon: const Icon(Icons.arrow_downward_rounded),
+                      onPressed: () => _moveImageLayerOrder(layer.id, -1),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
+                      onPressed: () {
+                        setState(() => _imageLayers = _imageLayers.where((item) => item.id != layer.id).toList());
+                        Navigator.pop(sheetContext);
+                        _manageLayers();
+                      },
+                    ),
+                  ],
                 ),
               )),
               const SizedBox(height: 10),

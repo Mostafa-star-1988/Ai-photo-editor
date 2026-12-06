@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+import 'dart:convert';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart' show compute;
@@ -106,6 +107,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
   String? _currentProjectId;
   String _currentProjectName = 'تصميم جديد';
   List<TextDesignLayer> _textLayers = <TextDesignLayer>[];
+  List<ImageDesignLayer> _imageLayers = <ImageDesignLayer>[];
   final List<Uint8List> _undoStack = <Uint8List>[];
   final List<Uint8List> _redoStack = <Uint8List>[];
   bool _busy = false;
@@ -167,6 +169,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
         _currentProjectId = null;
         _currentProjectName = 'تصميم جديد';
         _textLayers = <TextDesignLayer>[];
+        _imageLayers = <ImageDesignLayer>[];
         _undoStack.clear();
         _redoStack.clear();
         _status = 'تم تحميل الصورة';
@@ -290,6 +293,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
         imageBytes: bytes,
         existingId: _currentProjectId,
         layersJson: LayerComposer.encode(_textLayers),
+        imageLayersJson: LayerComposer.encodeImages(_imageLayers),
       );
       if (!mounted) return;
       setState(() {
@@ -325,6 +329,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
         _currentProjectId = selected.id;
         _currentProjectName = selected.name;
         _textLayers = LayerComposer.decode(selected.layersJson);
+        _imageLayers = LayerComposer.decodeImages(selected.imageLayersJson);
         _undoStack.clear();
         _redoStack.clear();
         _status = 'تم فتح المشروع: ' + selected.name;
@@ -447,6 +452,39 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
     });
   }
 
+  Future<void> _addImageLayer() async {
+    final picked = await _picker.pickImage(source: ImageSource.gallery, imageQuality: 100);
+    if (picked == null || !mounted) return;
+    final bytes = await picked.readAsBytes();
+    if (!mounted) return;
+    final layer = ImageDesignLayer(
+      id: DateTime.now().microsecondsSinceEpoch.toString(),
+      assetKey: 'asset_${DateTime.now().microsecondsSinceEpoch}',
+      assetBase64: base64Encode(bytes),
+      x: 0.20,
+      y: 0.20,
+      width: 0.42,
+      height: 0.42,
+    );
+    setState(() {
+      _imageLayers = [..._imageLayers, layer];
+      _status = 'تمت إضافة طبقة صورة';
+    });
+  }
+
+  void _moveImageLayer(String id, double dx, double dy, Size canvasSize) {
+    if (canvasSize.width <= 0 || canvasSize.height <= 0) return;
+    setState(() {
+      _imageLayers = _imageLayers.map((layer) {
+        if (layer.id != id) return layer;
+        return layer.copyWith(
+          x: (layer.x + dx / canvasSize.width).clamp(0.0, 0.88),
+          y: (layer.y + dy / canvasSize.height).clamp(0.0, 0.94),
+        );
+      }).toList();
+    });
+  }
+
   Future<void> _manageLayers() async {
     if (_currentImageBytes == null) {
       _message('اختر صورة أو قالبًا أولًا');
@@ -475,16 +513,24 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
                     icon: const Icon(Icons.add),
                     label: const Text('إضافة نص'),
                   ),
+                  const SizedBox(width: 8),
+                  OutlinedButton.icon(
+                    onPressed: () {
+                      Navigator.pop(sheetContext);
+                      _addImageLayer();
+                    },
+                    icon: const Icon(Icons.add_photo_alternate_outlined),
+                    label: const Text('إضافة صورة'),
+                  ),
                 ],
               ),
               const SizedBox(height: 12),
-              if (_textLayers.isEmpty)
+              if (_textLayers.isEmpty && _imageLayers.isEmpty)
                 const Padding(
                   padding: EdgeInsets.all(20),
-                  child: Text('لا توجد طبقات نص بعد. أضف نصًا ثم اسحبه فوق الصورة لتحريكه.'),
+                  child: Text('لا توجد طبقات بعد. أضف نصًا أو صورة مستقلة إلى التصميم.'),
                 )
-              else
-                ..._textLayers.map((layer) => ListTile(
+              ..._textLayers.map((layer) => ListTile(
                   leading: const Icon(Icons.title),
                   title: Text(layer.text, maxLines: 1, overflow: TextOverflow.ellipsis),
                   subtitle: Text('X: ${layer.x.toStringAsFixed(2)} • Y: ${layer.y.toStringAsFixed(2)}'),
@@ -501,6 +547,19 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
                     },
                   ),
                 )),
+              ..._imageLayers.map((layer) => ListTile(
+                leading: const Icon(Icons.image_outlined),
+                title: const Text('طبقة صورة'),
+                subtitle: Text('العرض: ${(layer.width * 100).round()}%'),
+                trailing: IconButton(
+                  icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
+                  onPressed: () {
+                    setState(() => _imageLayers = _imageLayers.where((item) => item.id != layer.id).toList());
+                    Navigator.pop(sheetContext);
+                    _manageLayers();
+                  },
+                ),
+              )),
               const SizedBox(height: 10),
             ],
           ),
@@ -517,7 +576,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
     }
     setState(() => _saving = true);
     try {
-      final exportBytes = await LayerComposer.compose(bytes, _textLayers);
+      final exportBytes = await LayerComposer.compose(bytes, _textLayers, imageLayers: _imageLayers);
       await Gal.putImageBytes(
         exportBytes,
         name: 'AI_Studio_' + DateTime.now().millisecondsSinceEpoch.toString(),
@@ -653,18 +712,23 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
       _status = 'جاري تنفيذ أمر الذكاء الاصطناعي...';
     });
     try {
+      final aiInputBytes = await LayerComposer.compose(
+        imageBytes,
+        _textLayers,
+        imageLayers: _imageLayers,
+      );
       String imageSubtype = 'jpeg';
       String imageExtension = 'jpg';
-      if (imageBytes.length >= 12 &&
-          imageBytes[0] == 0x89 &&
-          imageBytes[1] == 0x50 &&
-          imageBytes[2] == 0x4E &&
-          imageBytes[3] == 0x47) {
+      if (aiInputBytes.length >= 12 &&
+          aiInputBytes[0] == 0x89 &&
+          aiInputBytes[1] == 0x50 &&
+          aiInputBytes[2] == 0x4E &&
+          aiInputBytes[3] == 0x47) {
         imageSubtype = 'png';
         imageExtension = 'png';
-      } else if (imageBytes.length >= 12 &&
-          String.fromCharCodes(imageBytes.sublist(0, 4)) == 'RIFF' &&
-          String.fromCharCodes(imageBytes.sublist(8, 12)) == 'WEBP') {
+      } else if (aiInputBytes.length >= 12 &&
+          String.fromCharCodes(aiInputBytes.sublist(0, 4)) == 'RIFF' &&
+          String.fromCharCodes(aiInputBytes.sublist(8, 12)) == 'WEBP') {
         imageSubtype = 'webp';
         imageExtension = 'webp';
       }
@@ -673,7 +737,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
         ..files.add(
           http.MultipartFile.fromBytes(
             'image',
-            imageBytes,
+            aiInputBytes,
             filename: 'source-image.$imageExtension',
             contentType: MediaType('image', imageSubtype),
           ),
@@ -694,6 +758,10 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
         throw Exception('استجابة الخادم يجب أن تكون ملف صورة مباشرًا');
       }
       _setEditedImage(result, 'اكتمل تعديل AI');
+      setState(() {
+        _textLayers = <TextDesignLayer>[];
+        _imageLayers = <ImageDesignLayer>[];
+      });
       _promptController.clear();
       _message('تم تنفيذ التعديل واستلام الصورة الجديدة');
     } catch (error) {
@@ -949,6 +1017,26 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
               Image.memory(bytes, fit: BoxFit.contain,
                 errorBuilder: (_, __, ___) =>
                     const Center(child: Text('تعذر عرض الصورة'))),
+              for (final layer in _imageLayers)
+                Positioned(
+                  left: layer.x * canvasSize.width,
+                  top: layer.y * canvasSize.height,
+                  width: layer.width * canvasSize.width,
+                  height: layer.height * canvasSize.height,
+                  child: GestureDetector(
+                    onPanUpdate: (details) => _moveImageLayer(
+                      layer.id, details.delta.dx, details.delta.dy, canvasSize),
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        border: Border.all(color: _purple.withValues(alpha: 0.75)),
+                      ),
+                      child: Image.memory(
+                        base64Decode(layer.assetBase64),
+                        fit: BoxFit.contain,
+                      ),
+                    ),
+                  ),
+                ),
               for (final layer in _textLayers)
                 Positioned(
                   left: layer.x * canvasSize.width,

@@ -14,35 +14,24 @@ class ImageProcessor {
     }
 
     final operation = options['operation'] as String? ?? 'adjust';
-    img.Image result;
-
-    switch (operation) {
-      case 'brighten':
-        result = img.adjustColor(decoded, brightness: 1.18);
-      case 'darken':
-        result = img.adjustColor(decoded, brightness: 0.82);
-      case 'contrast':
-        result = img.adjustColor(decoded, contrast: 1.22);
-      case 'saturation':
-        result = img.adjustColor(decoded, saturation: 1.25);
-      case 'grayscale':
-        result = img.grayscale(decoded);
-      case 'sepia':
-        result = img.sepia(decoded);
-      case 'flip':
-        result = img.flipHorizontal(decoded);
-      case 'rotate':
-        result = img.copyRotate(decoded, angle: 90);
-      case 'adjust':
-        result = img.adjustColor(
+    final img.Image result = switch (operation) {
+      'brighten' => img.adjustColor(decoded, brightness: 1.18),
+      'darken' => img.adjustColor(decoded, brightness: 0.82),
+      'contrast' => img.adjustColor(decoded, contrast: 1.22),
+      'saturation' => img.adjustColor(decoded, saturation: 1.25),
+      'grayscale' => img.grayscale(decoded),
+      'sepia' => img.sepia(decoded),
+      'flip' => img.flipHorizontal(decoded),
+      'rotate' => img.copyRotate(decoded, angle: 90),
+      'adjust' => img.adjustColor(
           decoded,
           brightness: (options['brightness'] as num?)?.toDouble() ?? 1,
           contrast: (options['contrast'] as num?)?.toDouble() ?? 1,
           saturation: (options['saturation'] as num?)?.toDouble() ?? 1,
-        );
-      default:
-        throw ArgumentError.value(operation, 'operation', 'Unknown image operation');
-    }
+        ),
+      _ => throw ArgumentError.value(
+          operation, 'operation', 'Unknown image operation'),
+    };
 
     return Uint8List.fromList(img.encodeJpg(result, quality: 95));
   }

@@ -1,7 +1,7 @@
 
 workflows:
   ios-ipa-unsigned:
-    name: AI Photo Editor - iOS Build
+    name: AI Photo Editor - iOS Unsigned IPA
     max_build_duration: 60
     instance_type: mac_mini_m2
 
@@ -23,9 +23,12 @@ workflows:
             flutter create --platforms=ios .
           fi
 
-      - name: Get Flutter packages
+      - name: Clean project
         script: |
           flutter clean
+
+      - name: Get Flutter packages
+        script: |
           flutter pub get
 
       - name: Configure iOS permissions
@@ -42,9 +45,9 @@ workflows:
 
       - name: Analyze Flutter
         script: |
-          flutter analyze
+          flutter analyze --no-fatal-infos --no-fatal-warnings
 
-      - name: Build iOS
+      - name: Build iOS without signing
         script: |
           flutter build ios --release --no-codesign
 

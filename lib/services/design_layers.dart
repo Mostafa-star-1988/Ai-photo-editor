@@ -68,14 +68,63 @@ class TextDesignLayer {
       );
 }
 
+
+class ImageDesignLayer {
+  const ImageDesignLayer({
+    required this.id,
+    required this.assetKey,
+    required this.x,
+    required this.y,
+    required this.width,
+    required this.height,
+  });
+
+  final String id;
+  final String assetKey;
+  final double x;
+  final double y;
+  final double width;
+  final double height;
+
+  ImageDesignLayer copyWith({double? x, double? y, double? width, double? height}) =>
+      ImageDesignLayer(
+        id: id,
+        assetKey: assetKey,
+        x: x ?? this.x,
+        y: y ?? this.y,
+        width: width ?? this.width,
+        height: height ?? this.height,
+      );
+
+  Map<String, Object?> toJson() => <String, Object?>{
+        'id': id,
+        'assetKey': assetKey,
+        'x': x,
+        'y': y,
+        'width': width,
+        'height': height,
+      };
+
+  factory ImageDesignLayer.fromJson(Map<String, dynamic> json) => ImageDesignLayer(
+        id: json['id'] as String,
+        assetKey: json['assetKey'] as String,
+        x: (json['x'] as num).toDouble(),
+        y: (json['y'] as num).toDouble(),
+        width: (json['width'] as num).toDouble(),
+        height: (json['height'] as num).toDouble(),
+      );
+}
+
 class LayerComposer {
   LayerComposer._();
 
   static Future<Uint8List> compose(
     Uint8List backgroundBytes,
-    List<TextDesignLayer> layers,
-  ) async {
-    if (layers.isEmpty) return backgroundBytes;
+    List<TextDesignLayer> layers, {
+    List<ImageDesignLayer> imageLayers = const <ImageDesignLayer>[],
+    Map<String, Uint8List> imageAssets = const <String, Uint8List>{},
+  }) async {
+    if (layers.isEmpty && imageLayers.isEmpty) return backgroundBytes;
     final codec = await ui.instantiateImageCodec(backgroundBytes);
     final frame = await codec.getNextFrame();
     final image = frame.image;
@@ -85,6 +134,28 @@ class LayerComposer {
       ui.Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
     );
     canvas.drawImage(image, ui.Offset.zero, ui.Paint());
+
+    for (final layer in imageLayers) {
+      final assetBytes = imageAssets[layer.assetKey];
+      if (assetBytes == null) continue;
+      final assetCodec = await ui.instantiateImageCodec(assetBytes);
+      final assetFrame = await assetCodec.getNextFrame();
+      final assetImage = assetFrame.image;
+      final destination = ui.Rect.fromLTWH(
+        layer.x.clamp(0.0, 1.0) * image.width,
+        layer.y.clamp(0.0, 1.0) * image.height,
+        layer.width.clamp(0.02, 1.0) * image.width,
+        layer.height.clamp(0.02, 1.0) * image.height,
+      );
+      canvas.drawImageRect(
+        assetImage,
+        ui.Rect.fromLTWH(0, 0, assetImage.width.toDouble(), assetImage.height.toDouble()),
+        destination,
+        ui.Paint(),
+      );
+      assetImage.dispose();
+      assetCodec.dispose();
+    }
 
     for (final layer in layers) {
       final colorValue = int.tryParse(
@@ -136,6 +207,17 @@ class LayerComposer {
 
   static String encode(List<TextDesignLayer> layers) =>
       jsonEncode(layers.map((layer) => layer.toJson()).toList());
+
+  static String encodeImages(List<ImageDesignLayer> layers) =>
+      jsonEncode(layers.map((layer) => layer.toJson()).toList());
+
+  static List<ImageDesignLayer> decodeImages(Object? value) {
+    if (value is! List) return <ImageDesignLayer>[];
+    return value
+        .whereType<Map<String, dynamic>>()
+        .map(ImageDesignLayer.fromJson)
+        .toList();
+  }
 
   static List<TextDesignLayer> decode(Object? value) {
     if (value is! List) return <TextDesignLayer>[];

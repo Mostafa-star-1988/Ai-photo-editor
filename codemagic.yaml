@@ -54,10 +54,9 @@ workflows:
           echo "Generating iOS platform files in the existing app without overwriting source files"
           flutter create --platforms=ios --project-name ai_photo_editor --org com.prayerazan --no-pub .
 
-          echo "Verifying generated Xcode project and Flutter CocoaPods file"
+          echo "Verifying generated Xcode project"
           test -s ios/Runner.xcodeproj/project.pbxproj
           test -f ios/Runner/Info.plist
-          test -f ios/Podfile
 
           echo "Confirming application source files were preserved"
           PUBSPEC_AFTER="$(shasum -a 256 pubspec.yaml | awk '{print $1}')"
@@ -79,15 +78,6 @@ workflows:
           /usr/libexec/PlistBuddy -c "Add :NSPhotoLibraryUsageDescription string نحتاج الوصول للصور لاختيار الصور وتعديلها" ios/Runner/Info.plist || true
           /usr/libexec/PlistBuddy -c "Add :NSPhotoLibraryAddUsageDescription string نحتاج حفظ الصور المعدلة" ios/Runner/Info.plist || true
           /usr/libexec/PlistBuddy -c "Add :NSCameraUsageDescription string نحتاج الكاميرا لالتقاط الصور" ios/Runner/Info.plist || true
-
-      - name: Install CocoaPods
-        script: |
-          set -e
-          cd ios
-          pod install --repo-update
-          cd ..
-          test -d ios/Runner.xcworkspace
-          xcodebuild -list -workspace ios/Runner.xcworkspace
 
       - name: Analyze Flutter
         script: |

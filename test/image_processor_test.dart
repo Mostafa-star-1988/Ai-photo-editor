@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:ai_photo_editor/services/image_processor.dart';
+import 'package:ai_photo_editor/services/project_storage.dart';
 
 void main() {
   Uint8List fixture() {
@@ -23,7 +24,7 @@ void main() {
     expect(img.decodeImage(output), isNotNull);
   });
 
-  test('rotate operation swaps portrait and landscape dimensions', () {
+  test('rotate operation swaps landscape dimensions', () {
     final output = ImageProcessor.process(
       fixture(),
       <String, Object?>{'operation': 'rotate'},
@@ -52,5 +53,20 @@ void main() {
       ),
       throwsFormatException,
     );
+  });
+
+  test('saved project metadata serializes and restores', () {
+    final date = DateTime.utc(2026, 12, 7, 10, 30);
+    final project = SavedDesignProject(
+      id: '12345',
+      name: 'اختبار المشروع',
+      updatedAt: date,
+      imageFileName: 'project_12345.bin',
+    );
+    final restored = SavedDesignProject.fromJson(project.toJson());
+    expect(restored.id, project.id);
+    expect(restored.name, project.name);
+    expect(restored.updatedAt, date);
+    expect(restored.imageFileName, project.imageFileName);
   });
 }

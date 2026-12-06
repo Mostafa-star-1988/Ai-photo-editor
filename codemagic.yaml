@@ -40,11 +40,14 @@ workflows:
         script: |
           set -e
 
-          # Remove the incomplete iOS scaffold from the repository.
-          # Flutter will generate a complete project compatible with this build image's Xcode.
-          rm -rf ios Ios
+          # Generate iOS files in a temporary Flutter project so the app's
+          # pubspec.yaml and lib/main.dart are never overwritten.
+          set -e
+          TEMP_SCAFFOLD="$(mktemp -d)/ai_photo_editor"
+          flutter create --platforms=ios --project-name ai_photo_editor "$TEMP_SCAFFOLD"
 
-          flutter create --platforms=ios --project-name ai_photo_editor --overwrite .
+          rm -rf ios Ios
+          cp -R "$TEMP_SCAFFOLD/ios" ./ios
 
           test -s ios/Runner.xcodeproj/project.pbxproj
           test -f ios/Runner/Info.plist

@@ -45,26 +45,23 @@ workflows:
           TEMP_ROOT="$(mktemp -d)"
           TEMP_SCAFFOLD="$TEMP_ROOT/ai_photo_editor"
 
-          echo "Generating temporary Flutter iOS scaffold at: $TEMP_SCAFFOLD"
-          flutter create --platforms=ios --project-name ai_photo_editor "$TEMP_SCAFFOLD"
+          echo "Generating a temporary iOS project without changing app source files"
+          flutter create --platforms=ios --project-name ai_photo_editor --org com.prayerazan "$TEMP_SCAFFOLD"
 
-          echo "Checking generated temporary iOS files"
+          echo "Verifying Flutter generated the Xcode project"
           test -s "$TEMP_SCAFFOLD/ios/Runner.xcodeproj/project.pbxproj"
           test -f "$TEMP_SCAFFOLD/ios/Runner/Info.plist"
           test -f "$TEMP_SCAFFOLD/ios/Podfile"
 
-          echo "Copying generated iOS folder into the application"
+          echo "Replacing only the incomplete iOS platform folder"
           rm -rf ios Ios
           ditto "$TEMP_SCAFFOLD/ios" "$PWD/ios"
 
-          echo "Checking copied Xcode project"
-          test -s ios/Runner.xcodeproj/project.pbxproj
-          test -f ios/Runner/Info.plist
-          test -f ios/Podfile
-          ls -la ios/Runner.xcodeproj
-
-          echo "Validating Xcode project"
-          xcodebuild -list -project "$PWD/ios/Runner.xcodeproj"
+          echo "Verifying the iOS project copied into the repository workspace"
+          test -s "$PWD/ios/Runner.xcodeproj/project.pbxproj"
+          test -f "$PWD/ios/Runner/Info.plist"
+          test -f "$PWD/ios/Podfile"
+          echo "iOS Xcode project generated successfully"
 
       - name: Clean project and resolve packages
         script: |

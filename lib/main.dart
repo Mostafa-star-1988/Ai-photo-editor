@@ -385,6 +385,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
     final textController = TextEditingController(text: existing?.text ?? 'اكتب نصك هنا');
     double fontSize = existing?.fontSize ?? 42;
     String colorHex = existing?.color ?? '#FFFFFFFF';
+    double rotation = existing?.rotation ?? 0;
     final result = await showDialog<TextDesignLayer>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
@@ -415,6 +416,13 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
                     ),
                     Text(fontSize.round().toString()),
                   ],
+                ),
+                Text('دوران النص: ${(rotation * 180 / 3.141592653589793).round()}°'),
+                Slider(
+                  value: rotation.clamp(-3.141592653589793, 3.141592653589793).toDouble(),
+                  min: -3.141592653589793,
+                  max: 3.141592653589793,
+                  onChanged: (value) => setDialogState(() => rotation = value),
                 ),
                 Wrap(
                   spacing: 10,
@@ -456,6 +464,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
                     fontSize: fontSize,
                     color: colorHex,
                     bold: existing?.bold ?? true,
+                    rotation: rotation,
                   ),
                 );
               },

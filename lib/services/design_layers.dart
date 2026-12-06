@@ -77,10 +77,12 @@ class ImageDesignLayer {
     required this.y,
     required this.width,
     required this.height,
+    required this.assetBase64,
   });
 
   final String id;
   final String assetKey;
+  final String assetBase64;
   final double x;
   final double y;
   final double width;
@@ -90,6 +92,7 @@ class ImageDesignLayer {
       ImageDesignLayer(
         id: id,
         assetKey: assetKey,
+        assetBase64: assetBase64,
         x: x ?? this.x,
         y: y ?? this.y,
         width: width ?? this.width,
@@ -99,6 +102,7 @@ class ImageDesignLayer {
   Map<String, Object?> toJson() => <String, Object?>{
         'id': id,
         'assetKey': assetKey,
+        'assetBase64': assetBase64,
         'x': x,
         'y': y,
         'width': width,
@@ -108,6 +112,7 @@ class ImageDesignLayer {
   factory ImageDesignLayer.fromJson(Map<String, dynamic> json) => ImageDesignLayer(
         id: json['id'] as String,
         assetKey: json['assetKey'] as String,
+        assetBase64: json['assetBase64'] as String,
         x: (json['x'] as num).toDouble(),
         y: (json['y'] as num).toDouble(),
         width: (json['width'] as num).toDouble(),
@@ -125,6 +130,10 @@ class LayerComposer {
     Map<String, Uint8List> imageAssets = const <String, Uint8List>{},
   }) async {
     if (layers.isEmpty && imageLayers.isEmpty) return backgroundBytes;
+    final resolvedAssets = <String, Uint8List>{...imageAssets};
+    for (final layer in imageLayers) {
+      resolvedAssets.putIfAbsent(layer.assetKey, () => base64Decode(layer.assetBase64));
+    }
     final codec = await ui.instantiateImageCodec(backgroundBytes);
     final frame = await codec.getNextFrame();
     final image = frame.image;
@@ -136,7 +145,7 @@ class LayerComposer {
     canvas.drawImage(image, ui.Offset.zero, ui.Paint());
 
     for (final layer in imageLayers) {
-      final assetBytes = imageAssets[layer.assetKey];
+      final assetBytes = resolvedAssets[layer.assetKey];
       if (assetBytes == null) continue;
       final assetCodec = await ui.instantiateImageCodec(assetBytes);
       final assetFrame = await assetCodec.getNextFrame();

@@ -97,6 +97,8 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
   final _picker = ImagePicker();
   final _promptController = TextEditingController();
   Uint8List? _currentImageBytes;
+  final List<Uint8List> _undoStack = <Uint8List>[];
+  final List<Uint8List> _redoStack = <Uint8List>[];
   bool _busy = false;
   bool _saving = false;
   String _status = 'جاهز للإبداع';
@@ -107,6 +109,43 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
     super.dispose();
   }
 
+  void _setEditedImage(Uint8List bytes, String status) {
+    final previous = _currentImageBytes;
+    if (previous != null) {
+      _undoStack.add(previous);
+      if (_undoStack.length > 20) _undoStack.removeAt(0);
+    }
+    _redoStack.clear();
+    setState(() {
+      _currentImageBytes = bytes;
+      _status = status;
+    });
+  }
+
+  void _undoEdit() {
+    if (_undoStack.isEmpty || _currentImageBytes == null) {
+      _message('لا توجد تعديلات للتراجع عنها');
+      return;
+    }
+    _redoStack.add(_currentImageBytes!);
+    setState(() {
+      _currentImageBytes = _undoStack.removeLast();
+      _status = 'تم التراجع عن آخر تعديل';
+    });
+  }
+
+  void _redoEdit() {
+    if (_redoStack.isEmpty || _currentImageBytes == null) {
+      _message('لا توجد تعديلات لإعادتها');
+      return;
+    }
+    _undoStack.add(_currentImageBytes!);
+    setState(() {
+      _currentImageBytes = _redoStack.removeLast();
+      _status = 'تمت إعادة التعديل';
+    });
+  }
+
   Future<void> _pickImage({ImageSource source = ImageSource.gallery}) async {
     try {
       final picked = await _picker.pickImage(source: source, imageQuality: 100);
@@ -115,6 +154,8 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
       if (!mounted) return;
       setState(() {
         _currentImageBytes = bytes;
+        _undoStack.clear();
+        _redoStack.clear();
         _status = 'تم تحميل الصورة';
       });
     } catch (_) {
@@ -135,10 +176,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
           callbacks: ProImageEditorCallbacks(
             onImageEditingComplete: (Uint8List editedBytes) async {
               if (!mounted) return;
-              setState(() {
-                _currentImageBytes = editedBytes;
-                _status = 'تم تطبيق التعديلات';
-              });
+              _setEditedImage(editedBytes, 'تم تطبيق التعديلات');
               Navigator.of(editorContext).pop();
             },
           ),
@@ -278,10 +316,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
       await Future<void>.delayed(Duration.zero);
       final output = Uint8List.fromList(img.encodeJpg(decoded, quality: 94));
       if (!mounted) return true;
-      setState(() {
-        _currentImageBytes = output;
-        _status = completedLabel!;
-      });
+      _setEditedImage(output, completedLabel!);
       _promptController.clear();
       _message(completedLabel);
       return true;
@@ -333,10 +368,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
       if (!contentType.startsWith('image/')) {
         throw Exception('استجابة الخادم يجب أن تكون ملف صورة مباشرًا');
       }
-      setState(() {
-        _currentImageBytes = result;
-        _status = 'اكتمل تعديل AI';
-      });
+      _setEditedImage(result, 'اكتمل تعديل AI');
       _promptController.clear();
       _message('تم تنفيذ التعديل واستلام الصورة الجديدة');
     } catch (error) {
@@ -420,6 +452,8 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
             try {
               final bytes = await _renderPreset(preset);
               if (!mounted) return;
+              _undoStack.clear();
+              _redoStack.clear();
               setState(() {
                 _currentImageBytes = bytes;
                 _status = 'قالب جديد: ' + preset.title;
@@ -591,12 +625,23 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
             Text('AI Studio', style: TextStyle(fontWeight: FontWeight.bold)),
           ]),
           actions: [
-            if (_currentImageBytes != null)
+            if (_currentImageBytes != null) ...[
+              IconButton(
+                tooltip: 'تراجع',
+                onPressed: _undoStack.isEmpty ? null : _undoEdit,
+                icon: const Icon(Icons.undo_rounded),
+              ),
+              IconButton(
+                tooltip: 'إعادة',
+                onPressed: _redoStack.isEmpty ? null : _redoEdit,
+                icon: const Icon(Icons.redo_rounded),
+              ),
               IconButton(
                 tooltip: 'حفظ',
                 onPressed: _saveImage,
                 icon: const Icon(Icons.download_rounded),
               ),
+            ],
             const SizedBox(width: 6),
           ],
         ),

@@ -78,21 +78,24 @@ class ImageDesignLayer {
     required this.width,
     required this.height,
     required this.assetBase64,
+    this.rotation = 0,
   });
 
   final String id;
   final String assetKey;
   final String assetBase64;
+  final double rotation;
   final double x;
   final double y;
   final double width;
   final double height;
 
-  ImageDesignLayer copyWith({double? x, double? y, double? width, double? height}) =>
+  ImageDesignLayer copyWith({double? x, double? y, double? width, double? height, double? rotation}) =>
       ImageDesignLayer(
         id: id,
         assetKey: assetKey,
         assetBase64: assetBase64,
+        rotation: rotation ?? this.rotation,
         x: x ?? this.x,
         y: y ?? this.y,
         width: width ?? this.width,
@@ -103,6 +106,7 @@ class ImageDesignLayer {
         'id': id,
         'assetKey': assetKey,
         'assetBase64': assetBase64,
+        'rotation': rotation,
         'x': x,
         'y': y,
         'width': width,
@@ -113,6 +117,7 @@ class ImageDesignLayer {
         id: json['id'] as String,
         assetKey: json['assetKey'] as String,
         assetBase64: json['assetBase64'] as String,
+        rotation: (json['rotation'] as num?)?.toDouble() ?? 0,
         x: (json['x'] as num).toDouble(),
         y: (json['y'] as num).toDouble(),
         width: (json['width'] as num).toDouble(),
@@ -156,12 +161,20 @@ class LayerComposer {
         (layer.width.clamp(0.02, 1.0) * image.width).toDouble(),
         (layer.height.clamp(0.02, 1.0) * image.height).toDouble(),
       );
+      canvas.save();
+      canvas.translate(destination.center.dx, destination.center.dy);
+      canvas.rotate(layer.rotation);
       canvas.drawImageRect(
         assetImage,
         ui.Rect.fromLTWH(0, 0, assetImage.width.toDouble(), assetImage.height.toDouble()),
-        destination,
+        ui.Rect.fromCenter(
+          center: ui.Offset.zero,
+          width: destination.width,
+          height: destination.height,
+        ),
         ui.Paint(),
       );
+      canvas.restore();
       assetImage.dispose();
       assetCodec.dispose();
     }

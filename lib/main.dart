@@ -969,10 +969,10 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
     final background = Paint()
       ..shader = ui.Gradient.linear(
         const Offset(0, 0),
-        const Offset(width, height),
+        Offset(width, height),
         [preset.start, preset.end],
       );
-    canvas.drawRect(const Rect.fromLTWH(0, 0, width, height), background);
+    canvas.drawRect(Rect.fromLTWH(0, 0, width, height), background);
     final accent = Paint()..color = Colors.white.withValues(alpha: 0.10);
     canvas.drawCircle(const Offset(930, 180), 260, accent);
     canvas.drawCircle(const Offset(80, 1120), 330, accent);
@@ -1795,4 +1795,3 @@ class _ImageAdjustmentsScreenState extends State<ImageAdjustmentsScreen> {
     );
   }
 }
-

@@ -260,8 +260,12 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
       await _saveImage();
       return;
     }
-    if (_hasAny(normalized, ['افتح المحرر', 'التعديل اليدوي', 'محرر الصور', 'edit manually'])) {
+    if (_hasAny(normalized, ['افتح المحرر', 'التعديل اليدوي', 'محرر الصور', 'قص الصورة', 'crop', 'edit manually'])) {
       await _openEditor();
+      return;
+    }
+    if (_hasAny(normalized, ['ضبط الصورة', 'ظبط الصورة', 'الإضاءة', 'السطوع', 'التباين', 'تشبع الألوان', 'adjustments'])) {
+      await _openAdjustments();
       return;
     }
     if (_hasAny(normalized, ['قالب', 'تصميم جاهز', 'template', 'بوستر', 'ملصق'])) {

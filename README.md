@@ -8,7 +8,9 @@ AI Studio is an iPhone-first photo editing and design app.
 - Open the manual editor powered by \`pro_image_editor\` for crop, drawing, text, stickers, and other supported editing tools.
 - Save the edited image to the iPhone photo library.
 - Generate starter canvases from built-in social post, story, and poster presets.
-- Run a small set of offline image commands: brighten, darken, contrast, saturation, grayscale, sepia, horizontal flip, and 90-degree rotation.
+- Run offline image commands: brighten, darken, contrast, saturation, grayscale, sepia, horizontal flip, and 90-degree rotation. CPU-heavy pixel processing runs through Flutter's background compute isolate to keep the UI responsive.
+- Tune brightness, contrast, and saturation with a live preview before applying changes.
+- Restore the imported image or design canvas and use undo/redo for recent edits.
 - Use the command box for local actions such as opening the editor, opening templates, importing an image, saving, and supported offline adjustments.
 
 ## AI image-editing backend
@@ -27,9 +29,9 @@ A successful backend response must return the resulting image bytes directly wit
 
 Keep provider credentials server-side. Validate uploads, enforce file-size limits, authenticate/rate-limit requests, and do not retain user images without consent. Do not point the production app at an untrusted test endpoint.
 
-## iOS build
+## Validation and iOS build
 
-Codemagic creates a fresh iOS platform project because the previously committed Xcode project was incomplete. The workflow builds an unsigned IPA; installing it on a physical iPhone still requires a valid signing/provisioning method.
+The repository includes unit tests for the local image processor and a widget smoke test for the home screen. The Codemagic workflow runs `flutter test`, analyzes the application and tests, generates a fresh iOS platform project because the previously committed Xcode project was incomplete, and builds an unsigned IPA. A successful build must be confirmed in the Codemagic build log; an unsigned IPA is not directly installable on a physical iPhone and still requires valid signing/provisioning.
 
 ## Remaining development
 

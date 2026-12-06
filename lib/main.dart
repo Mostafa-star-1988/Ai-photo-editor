@@ -1,5 +1,4 @@
 import 'dart:typed_data';
-import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart' show compute;
@@ -589,6 +588,8 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
               setState(() {
                 _currentImageBytes = bytes;
                 _originalImageBytes = bytes;
+                _currentProjectId = null;
+                _currentProjectName = preset.title;
                 _status = 'قالب جديد: ' + preset.title;
               });
               _message('تم إنشاء القالب. افتح المحرر لتغيير النصوص وإضافة الصور.');

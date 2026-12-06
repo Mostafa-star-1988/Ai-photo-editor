@@ -5,7 +5,7 @@ A small Node.js service that accepts the app's multipart request and calls the O
 ## Environment
 
 - \`OPENAI_API_KEY\`: secret provider key, configured only in the hosting provider's secret environment settings.
-- \`OPENAI_IMAGE_MODEL\`: optional model override; defaults to \`gpt-image-2.6-sunburst\`.
+- \`OPENAI_IMAGE_MODEL\`: optional model override; defaults to \`gpt-image-1.5\`.
 - \`PORT\`: optional hosting port; defaults to \`8080\`.
 
 ## Run locally

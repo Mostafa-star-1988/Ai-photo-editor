@@ -657,12 +657,20 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
                       IconButton(
                         tooltip: 'رفع الطبقة',
                         icon: const Icon(Icons.arrow_upward_rounded),
-                        onPressed: () =>_moveLayerOrder(DesignLayerKind.text, layer.id, 1),
+                        onPressed: () {
+                          _moveLayerOrder(DesignLayerKind.text, layer.id, 1);
+                          Navigator.pop(sheetContext);
+                          _manageLayers();
+                        },
                       ),
                       IconButton(
                         tooltip: 'خفض الطبقة',
                         icon: const Icon(Icons.arrow_downward_rounded),
-                        onPressed: () =>_moveLayerOrder(DesignLayerKind.text, layer.id, -1),
+                        onPressed: () {
+                          _moveLayerOrder(DesignLayerKind.text, layer.id, -1);
+                          Navigator.pop(sheetContext);
+                          _manageLayers();
+                        },
                       ),
                       IconButton(
                         icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
@@ -689,12 +697,20 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
                     IconButton(
                       tooltip: 'رفع الطبقة',
                       icon: const Icon(Icons.arrow_upward_rounded),
-                      onPressed: () =>_moveLayerOrder(DesignLayerKind.image, layer.id, 1),
+                      onPressed: () {
+                        _moveLayerOrder(DesignLayerKind.image, layer.id, 1);
+                        Navigator.pop(sheetContext);
+                        _manageLayers();
+                      },
                     ),
                     IconButton(
                       tooltip: 'خفض الطبقة',
                       icon: const Icon(Icons.arrow_downward_rounded),
-                      onPressed: () =>_moveLayerOrder(DesignLayerKind.image, layer.id, -1),
+                      onPressed: () {
+                        _moveLayerOrder(DesignLayerKind.image, layer.id, -1);
+                        Navigator.pop(sheetContext);
+                        _manageLayers();
+                      },
                     ),
                     IconButton(
                       icon: const Icon(Icons.delete_outline, color: Colors.redAccent),

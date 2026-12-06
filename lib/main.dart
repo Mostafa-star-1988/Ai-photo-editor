@@ -10,6 +10,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
 import 'services/project_storage.dart';
 import 'services/image_processor.dart';
+import 'services/design_layers.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -103,6 +104,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
   Uint8List? _originalImageBytes;
   String? _currentProjectId;
   String _currentProjectName = 'تصميم جديد';
+  List<TextDesignLayer> _textLayers = <TextDesignLayer>[];
   final List<Uint8List> _undoStack = <Uint8List>[];
   final List<Uint8List> _redoStack = <Uint8List>[];
   bool _busy = false;
@@ -163,6 +165,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
         _originalImageBytes = bytes;
         _currentProjectId = null;
         _currentProjectName = 'تصميم جديد';
+        _textLayers = <TextDesignLayer>[];
         _undoStack.clear();
         _redoStack.clear();
         _status = 'تم تحميل الصورة';
@@ -285,6 +288,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
         name: name,
         imageBytes: bytes,
         existingId: _currentProjectId,
+        layersJson: LayerComposer.encode(_textLayers),
       );
       if (!mounted) return;
       setState(() {
@@ -319,6 +323,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
         _originalImageBytes = bytes;
         _currentProjectId = selected.id;
         _currentProjectName = selected.name;
+        _textLayers = LayerComposer.decode(selected.layersJson);
         _undoStack.clear();
         _redoStack.clear();
         _status = 'تم فتح المشروع: ' + selected.name;
@@ -331,6 +336,178 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
     }
   }
 
+  Future<void> _addTextLayer({TextDesignLayer? existing}) async {
+    final textController = TextEditingController(text: existing?.text ?? 'اكتب نصك هنا');
+    double fontSize = existing?.fontSize ?? 42;
+    String colorHex = existing?.color ?? '#FFFFFFFF';
+    final result = await showDialog<TextDesignLayer>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: Text(existing == null ? 'إضافة طبقة نص' : 'تعديل طبقة النص'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: textController,
+                  autofocus: true,
+                  maxLines: 3,
+                  textDirection: TextDirection.rtl,
+                  decoration: const InputDecoration(labelText: 'النص'),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    const Text('حجم النص'),
+                    Expanded(
+                      child: Slider(
+                        value: fontSize,
+                        min: 14,
+                        max: 100,
+                        onChanged: (v) => setDialogState(() => fontSize = v),
+                      ),
+                    ),
+                    Text(fontSize.round().toString()),
+                  ],
+                ),
+                Wrap(
+                  spacing: 10,
+                  children: [
+                    for (final color in <String>['#FFFFFFFF','#FFFFD166','#FFFF6B6B','#FF75E0C1','#FF111111'])
+                      GestureDetector(
+                        onTap: () => setDialogState(() => colorHex = color),
+                        child: Container(
+                          width: 30,
+                          height: 30,
+                          decoration: BoxDecoration(
+                            color: Color(int.parse(color.substring(1), radix: 16)),
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: colorHex == color ? _purple : Colors.white30,
+                              width: colorHex == color ? 3 : 1,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('إلغاء')),
+            FilledButton(
+              onPressed: () {
+                final value = textController.text.trim();
+                if (value.isEmpty) return;
+                Navigator.pop(
+                  dialogContext,
+                  TextDesignLayer(
+                    id: existing?.id ?? DateTime.now().microsecondsSinceEpoch.toString(),
+                    text: value,
+                    x: existing?.x ?? 0.08,
+                    y: existing?.y ?? 0.42,
+                    fontSize: fontSize,
+                    color: colorHex,
+                    bold: existing?.bold ?? true,
+                  ),
+                );
+              },
+              child: const Text('حفظ الطبقة'),
+            ),
+          ],
+        ),
+      ),
+    );
+    textController.dispose();
+    if (result == null || !mounted) return;
+    setState(() {
+      final index = _textLayers.indexWhere((layer) => layer.id == result.id);
+      if (index >= 0) {
+        _textLayers[index] = result;
+      } else {
+        _textLayers = [..._textLayers, result];
+      }
+      _status = 'تم تحديث طبقات التصميم';
+    });
+  }
+
+  void _moveTextLayer(String id, double dx, double dy, Size canvasSize) {
+    if (canvasSize.width <= 0 || canvasSize.height <= 0) return;
+    setState(() {
+      _textLayers = _textLayers.map((layer) {
+        if (layer.id != id) return layer;
+        return layer.copyWith(
+          x: (layer.x + dx / canvasSize.width).clamp(0.0, 0.88),
+          y: (layer.y + dy / canvasSize.height).clamp(0.0, 0.94),
+        );
+      }).toList();
+    });
+  }
+
+  Future<void> _manageLayers() async {
+    if (_currentImageBytes == null) {
+      _message('اختر صورة أو قالبًا أولًا');
+      return;
+    }
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(18),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  const Expanded(
+                    child: Text('طبقات التصميم',
+                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                  ),
+                  FilledButton.icon(
+                    onPressed: () {
+                      Navigator.pop(sheetContext);
+                      _addTextLayer();
+                    },
+                    icon: const Icon(Icons.add),
+                    label: const Text('إضافة نص'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              if (_textLayers.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.all(20),
+                  child: Text('لا توجد طبقات نص بعد. أضف نصًا ثم اسحبه فوق الصورة لتحريكه.'),
+                )
+              else
+                ..._textLayers.map((layer) => ListTile(
+                  leading: const Icon(Icons.title),
+                  title: Text(layer.text, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  subtitle: Text('X: ${layer.x.toStringAsFixed(2)} • Y: ${layer.y.toStringAsFixed(2)}'),
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    _addTextLayer(existing: layer);
+                  },
+                  trailing: IconButton(
+                    icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
+                    onPressed: () {
+                      setState(() => _textLayers = _textLayers.where((item) => item.id != layer.id).toList());
+                      Navigator.pop(sheetContext);
+                      _manageLayers();
+                    },
+                  ),
+                )),
+              const SizedBox(height: 10),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<void> _saveImage() async {
     final bytes = _currentImageBytes;
     if (bytes == null || _saving || _busy) {
@@ -339,8 +516,9 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
     }
     setState(() => _saving = true);
     try {
+      final exportBytes = await LayerComposer.compose(bytes, _textLayers);
       await Gal.putImageBytes(
-        bytes,
+        exportBytes,
         name: 'AI_Studio_' + DateTime.now().millisecondsSinceEpoch.toString(),
       );
       if (!mounted) return;
@@ -590,6 +768,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
                 _originalImageBytes = bytes;
                 _currentProjectId = null;
                 _currentProjectName = preset.title;
+                _textLayers = <TextDesignLayer>[];
                 _status = 'قالب جديد: ' + preset.title;
               });
               _message('تم إنشاء القالب. افتح المحرر لتغيير النصوص وإضافة الصور.');
@@ -744,9 +923,47 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
         borderRadius: BorderRadius.circular(24),
       ),
       clipBehavior: Clip.antiAlias,
-      child: Image.memory(bytes, fit: BoxFit.contain,
-          errorBuilder: (_, __, ___) =>
-              const Center(child: Text('تعذر عرض الصورة'))),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final canvasSize = Size(constraints.maxWidth, 310);
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              Image.memory(bytes, fit: BoxFit.contain,
+                errorBuilder: (_, __, ___) =>
+                    const Center(child: Text('تعذر عرض الصورة'))),
+              for (final layer in _textLayers)
+                Positioned(
+                  left: layer.x * canvasSize.width,
+                  top: layer.y * canvasSize.height,
+                  child: GestureDetector(
+                    onPanUpdate: (details) => _moveTextLayer(
+                      layer.id, details.delta.dx, details.delta.dy, canvasSize),
+                    onDoubleTap: () => _addTextLayer(existing: layer),
+                    child: Container(
+                      constraints: BoxConstraints(maxWidth: canvasSize.width * 0.82),
+                      padding: const EdgeInsets.all(5),
+                      decoration: BoxDecoration(
+                        border: Border.all(color: _purple.withValues(alpha: 0.65)),
+                        color: Colors.black.withValues(alpha: 0.12),
+                      ),
+                      child: Text(
+                        layer.text,
+                        textDirection: TextDirection.rtl,
+                        style: TextStyle(
+                          color: Color(int.parse(layer.color.substring(1), radix: 16)),
+                          fontSize: layer.fontSize.clamp(12, 38),
+                          fontWeight: layer.bold ? FontWeight.bold : FontWeight.normal,
+                          shadows: const [Shadow(color: Colors.black87, blurRadius: 5)],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          );
+        },
+      ),
     );
   }
 
@@ -833,6 +1050,10 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
                         title: 'ضبط الصورة',
                         subtitle: 'إضاءة وتباين وتشبع الألوان',
                         onTap: _openAdjustments),
+                    _featureTile(icon: Icons.layers_rounded,
+                        title: 'طبقات التصميم',
+                        subtitle: 'إضافة النصوص وتحريكها وتعديلها',
+                        onTap: _manageLayers),
                     _featureTile(icon: Icons.photo_library_outlined,
                         title: 'اختيار صورة',
                         subtitle: 'استيراد من مكتبة الصور',

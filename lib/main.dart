@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter/material.dart';
 import 'package:gal/gal.dart';
 import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
 import 'services/project_storage.dart';
@@ -659,6 +660,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
             'image',
             imageBytes,
             filename: 'source-image.jpg',
+            contentType: MediaType('image', 'jpeg'),
           ),
         );
       final response = await request.send().timeout(const Duration(seconds: 120));

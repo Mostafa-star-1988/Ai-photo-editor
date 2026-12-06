@@ -42,26 +42,30 @@ workflows:
           set -x
           trap 'status=$?; echo "FAILED at line $LINENO (exit $status)"; exit $status' ERR
 
-          TEMP_ROOT="$(mktemp -d)"
-          TEMP_SCAFFOLD="$TEMP_ROOT/ai_photo_editor"
+          echo "Checking original Flutter application files"
+          test -s pubspec.yaml
+          test -s lib/main.dart
+          PUBSPEC_BEFORE="$(shasum -a 256 pubspec.yaml | awk '{print $1}')"
+          MAIN_BEFORE="$(shasum -a 256 lib/main.dart | awk '{print $1}')"
 
-          echo "Generating a temporary iOS project without changing app source files"
-          flutter create --platforms=ios --project-name ai_photo_editor --org com.prayerazan "$TEMP_SCAFFOLD"
-
-          echo "Verifying Flutter generated the Xcode project"
-          test -s "$TEMP_SCAFFOLD/ios/Runner.xcodeproj/project.pbxproj"
-          test -f "$TEMP_SCAFFOLD/ios/Runner/Info.plist"
-          test -f "$TEMP_SCAFFOLD/ios/Podfile"
-
-          echo "Replacing only the incomplete iOS platform folder"
+          echo "Removing only the incomplete iOS platform folder"
           rm -rf ios Ios
-          ditto "$TEMP_SCAFFOLD/ios" "$PWD/ios"
 
-          echo "Verifying the iOS project copied into the repository workspace"
-          test -s "$PWD/ios/Runner.xcodeproj/project.pbxproj"
-          test -f "$PWD/ios/Runner/Info.plist"
-          test -f "$PWD/ios/Podfile"
-          echo "iOS Xcode project generated successfully"
+          echo "Generating iOS platform files in the existing app without overwriting source files"
+          flutter create --platforms=ios --project-name ai_photo_editor --org com.prayerazan --no-pub .
+
+          echo "Verifying generated Xcode project and Flutter CocoaPods file"
+          test -s ios/Runner.xcodeproj/project.pbxproj
+          test -f ios/Runner/Info.plist
+          test -f ios/Podfile
+
+          echo "Confirming application source files were preserved"
+          PUBSPEC_AFTER="$(shasum -a 256 pubspec.yaml | awk '{print $1}')"
+          MAIN_AFTER="$(shasum -a 256 lib/main.dart | awk '{print $1}')"
+          test "$PUBSPEC_BEFORE" = "$PUBSPEC_AFTER"
+          test "$MAIN_BEFORE" = "$MAIN_AFTER"
+
+          echo "iOS Xcode project generated and original app files preserved"
 
       - name: Clean project and resolve packages
         script: |

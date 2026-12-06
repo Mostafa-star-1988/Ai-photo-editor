@@ -1,32 +1,56 @@
+
 workflows:
   ios-ipa-unsigned:
-    name: Build iOS IPA (Unsigned)
+    name: AI Photo Editor - iOS Unsigned IPA
     max_build_duration: 60
     instance_type: mac_mini_m2
+
     environment:
       flutter: stable
       xcode: latest
       cocoapods: default
+
     scripts:
-      - name: Generate iOS platform files
+      - name: Check Flutter project
         script: |
-          flutter create --platforms=ios .
-      - name: Add Photo Library Permissions to Info.plist
+          flutter --version
+          flutter doctor -v
+          test -f pubspec.yaml
+
+      - name: Generate iOS files if missing
         script: |
-          /usr/libexec/PlistBuddy -c "Add :NSPhotoLibraryUsageDescription string 'نحتاج الوصول للصور لتعديلها'" ios/Runner/Info.plist || true
-          /usr/libexec/PlistBuddy -c "Add :NSCameraUsageDescription string 'نحتاج الوصول للكاميرا لالتقاط الصور'" ios/Runner/Info.plist || true
+          if [ ! -f ios/Runner.xcodeproj/project.pbxproj ]; then
+            flutter create --platforms=ios .
+          fi
+
       - name: Get Flutter packages
         script: |
           flutter pub get
+
+      - name: Configure Photo Permissions
+        script: |
+          /usr/libexec/PlistBuddy -c "Add :NSPhotoLibraryUsageDescription string نحتاج الوصول للصور لتعديلها" ios/Runner/Info.plist || true
+          /usr/libexec/PlistBuddy -c "Add :NSCameraUsageDescription string نحتاج الوصول للكاميرا لالتقاط الصور" ios/Runner/Info.plist || true
+          /usr/libexec/PlistBuddy -c "Add :NSPhotoLibraryAddUsageDescription string نحتاج حفظ الصور المعدلة في مكتبة الصور" ios/Runner/Info.plist || true
+
       - name: Install CocoaPods
         script: |
-          pod install --project-directory=ios
-      - name: Build Unsigned IPA
+          cd ios
+          pod install --repo-update
+          cd ..
+
+      - name: Build iOS without code signing
         script: |
           flutter build ios --release --no-codesign
+
+      - name: Package unsigned IPA
+        script: |
           mkdir -p build/ios/ipa/Payload
-          cp -r build/ios/iphoneos/Runner.app build/ios/ipa/Payload/
+          cp -R build/ios/iphoneos/Runner.app build/ios/ipa/Payload/
           cd build/ios/ipa
           zip -r AI_Photo_Editor.ipa Payload
+
     artifacts:
       - build/ios/ipa/AI_Photo_Editor.ipa
+      - build/ios/iphoneos/Runner.app
+      - flutter_drive.log

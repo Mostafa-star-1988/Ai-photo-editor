@@ -39,13 +39,13 @@ app.post("/image-edit", upload.single("image"), async (req, res) => {
     }
 
     const form = new FormData();
-    form.append("model", process.env.OPENAI_IMAGE_MODEL || "gpt-image-1");
+    form.append("model", process.env.OPENAI_IMAGE_MODEL || "gpt-image-2.6-sunburst");
     form.append("prompt", prompt);
     form.append("size", "1024x1024");
     form.append("quality", "medium");
     form.append("output_format", "png");
     form.append(
-      "image",
+      "image[]",
       new Blob([req.file.buffer], { type: req.file.mimetype }),
       req.file.originalname || "source-image"
     );

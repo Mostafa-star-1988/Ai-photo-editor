@@ -485,8 +485,8 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
       _textLayers = _textLayers.map((layer) {
         if (layer.id != id) return layer;
         return layer.copyWith(
-          x: (layer.x + dx / canvasSize.width).clamp(0.0, 0.88),
-          y: (layer.y + dy / canvasSize.height).clamp(0.0, 0.94),
+          x: (layer.x + dx / canvasSize.width).clamp(0.0, 0.88).toDouble(),
+          y: (layer.y + dy / canvasSize.height).clamp(0.0, 0.94).toDouble(),
         );
       }).toList();
     });
@@ -528,21 +528,21 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
               children: [
                 Text('العرض: ${(width * 100).round()}%'),
                 Slider(
-                  value: width.clamp(0.08, 1.0),
+                  value: width.clamp(0.08, 1.0).toDouble(),
                   min: 0.08,
                   max: 1,
                   onChanged: (value) => setDialogState(() => width = value),
                 ),
                 Text('الارتفاع: ${(height * 100).round()}%'),
                 Slider(
-                  value: height.clamp(0.08, 1.0),
+                  value: height.clamp(0.08, 1.0).toDouble(),
                   min: 0.08,
                   max: 1,
                   onChanged: (value) => setDialogState(() => height = value),
                 ),
                 Text('الدوران: ${(rotation * 180 / 3.141592653589793).round()}°'),
                 Slider(
-                  value: rotation.clamp(-3.141592653589793, 3.141592653589793),
+                  value: rotation.clamp(-3.141592653589793, 3.141592653589793).toDouble(),
                   min: -3.141592653589793,
                   max: 3.141592653589793,
                   onChanged: (value) => setDialogState(() => rotation = value),
@@ -1014,6 +1014,8 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
                 _currentProjectId = null;
                 _currentProjectName = preset.title;
                 _textLayers = <TextDesignLayer>[];
+                _imageLayers = <ImageDesignLayer>[];
+                _layerOrder = <DesignLayerOrderEntry>[];
                 _status = 'قالب جديد: ' + preset.title;
               });
               _message('تم إنشاء القالب. افتح المحرر لتغيير النصوص وإضافة الصور.');
@@ -1190,9 +1192,12 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
                       decoration: BoxDecoration(
                         border: Border.all(color: _purple.withValues(alpha: 0.75)),
                       ),
-                      child: Image.memory(
-                        base64Decode(layer.assetBase64),
-                        fit: BoxFit.contain,
+                      child: Transform.rotate(
+                        angle: layer.rotation,
+                        child: Image.memory(
+                          base64Decode(layer.assetBase64),
+                          fit: BoxFit.contain,
+                        ),
                       ),
                     ),
                   ),
@@ -1217,7 +1222,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
                         textDirection: TextDirection.rtl,
                         style: TextStyle(
                           color: Color(int.parse(layer.color.substring(1), radix: 16)),
-                          fontSize: layer.fontSize.clamp(12, 38),
+                          fontSize: layer.fontSize.clamp(12, 38).toDouble(),
                           fontWeight: layer.bold ? FontWeight.bold : FontWeight.normal,
                           shadows: const [Shadow(color: Colors.black87, blurRadius: 5)],
                         ),

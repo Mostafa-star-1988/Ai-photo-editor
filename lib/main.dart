@@ -1164,23 +1164,24 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
           break;
         }
       }
-      if (layer == null) return const SizedBox.shrink();
+      final selectedLayer = layer;
+      if (selectedLayer == null) return const SizedBox.shrink();
       return Positioned(
-        left: canvasOrigin.dx + layer.x * canvasSize.width,
-        top: canvasOrigin.dy + layer.y * canvasSize.height,
-        width: layer.width * canvasSize.width,
-        height: layer.height * canvasSize.height,
+        left: canvasOrigin.dx + selectedLayer.x * canvasSize.width,
+        top: canvasOrigin.dy + selectedLayer.y * canvasSize.height,
+        width: selectedLayer.width * canvasSize.width,
+        height: selectedLayer.height * canvasSize.height,
         child: GestureDetector(
           onPanUpdate: (details) => _moveImageLayer(
-            layer!.id, details.delta.dx, details.delta.dy, canvasSize),
+            selectedLayer.id, details.delta.dx, details.delta.dy, canvasSize),
           child: DecoratedBox(
             decoration: BoxDecoration(
               border: Border.all(color: _purple.withValues(alpha: 0.75)),
             ),
             child: Transform.rotate(
-              angle: layer.rotation,
+              angle: selectedLayer.rotation,
               child: Image.memory(
-                base64Decode(layer.assetBase64),
+                base64Decode(selectedLayer.assetBase64),
                 fit: BoxFit.contain,
               ),
             ),
@@ -1196,16 +1197,17 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
         break;
       }
     }
-    if (layer == null) return const SizedBox.shrink();
+    final selectedLayer = layer;
+    if (selectedLayer == null) return const SizedBox.shrink();
     return Positioned(
-      left: canvasOrigin.dx + layer.x * canvasSize.width,
-      top: canvasOrigin.dy + layer.y * canvasSize.height,
+      left: canvasOrigin.dx + selectedLayer.x * canvasSize.width,
+      top: canvasOrigin.dy + selectedLayer.y * canvasSize.height,
       child: GestureDetector(
         onPanUpdate: (details) => _moveTextLayer(
-          layer!.id, details.delta.dx, details.delta.dy, canvasSize),
-        onDoubleTap: () => _addTextLayer(existing: layer),
+          selectedLayer.id, details.delta.dx, details.delta.dy, canvasSize),
+        onDoubleTap: () => _addTextLayer(existing: selectedLayer),
         child: Transform.rotate(
-          angle: layer.rotation,
+          angle: selectedLayer.rotation,
           child: Container(
             constraints: BoxConstraints(maxWidth: canvasSize.width * 0.82),
             padding: const EdgeInsets.all(5),
@@ -1214,12 +1216,12 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
               color: Colors.black.withValues(alpha: 0.12),
             ),
             child: Text(
-              layer.text,
+              selectedLayer.text,
               textDirection: TextDirection.rtl,
               style: TextStyle(
-                color: Color(int.parse(layer.color.substring(1), radix: 16)),
-                fontSize: layer.fontSize.clamp(12, 38).toDouble(),
-                fontWeight: layer.bold ? FontWeight.bold : FontWeight.normal,
+                color: Color(int.parse(selectedLayer.color.substring(1), radix: 16)),
+                fontSize: selectedLayer.fontSize.clamp(12, 38).toDouble(),
+                fontWeight: selectedLayer.bold ? FontWeight.bold : FontWeight.normal,
                 shadows: const [Shadow(color: Colors.black87, blurRadius: 5)],
               ),
             ),

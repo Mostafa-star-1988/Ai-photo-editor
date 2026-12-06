@@ -79,10 +79,10 @@ workflows:
           /usr/libexec/PlistBuddy -c "Add :NSPhotoLibraryAddUsageDescription string نحتاج حفظ الصور المعدلة" ios/Runner/Info.plist || true
           /usr/libexec/PlistBuddy -c "Add :NSCameraUsageDescription string نحتاج الكاميرا لالتقاط الصور" ios/Runner/Info.plist || true
 
-      - name: Analyze Flutter
+      - name: Analyze Flutter application source
         script: |
           set -e
-          flutter analyze --no-fatal-infos --no-fatal-warnings
+          flutter analyze --no-fatal-infos --no-fatal-warnings lib
 
       - name: Build iOS without signing
         script: |

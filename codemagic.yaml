@@ -27,6 +27,9 @@ workflows:
           MAIN_BEFORE="$(shasum -a 256 lib/main.dart | awk '{print $1}')"
           rm -rf ios Ios
           flutter create --platforms=ios --project-name ai_photo_editor --org com.prayerazan --no-pub .
+          # Use an Apple-safe bundle identifier (no underscore).
+          sed -i '' 's/com\.prayerazan\.ai_photo_editor/com.prayerazan.aiphotoeditor/g' ios/Runner.xcodeproj/project.pbxproj
+          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName AI Studio" ios/Runner/Info.plist || /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string AI Studio" ios/Runner/Info.plist
           test -s ios/Runner.xcodeproj/project.pbxproj
           test -f ios/Runner/Info.plist
           PUBSPEC_AFTER="$(shasum -a 256 pubspec.yaml | awk '{print $1}')"
@@ -47,10 +50,15 @@ workflows:
           /usr/libexec/PlistBuddy -c "Add :NSPhotoLibraryAddUsageDescription string نحتاج حفظ الصور المعدلة" ios/Runner/Info.plist || true
           /usr/libexec/PlistBuddy -c "Add :NSCameraUsageDescription string نحتاج الكاميرا لالتقاط الصور" ios/Runner/Info.plist || true
 
+      - name: Run Flutter tests
+        script: |
+          set -e
+          flutter test --reporter expanded
+
       - name: Analyze Flutter application
         script: |
           set -e
-          flutter analyze --no-fatal-infos --no-fatal-warnings lib
+          flutter analyze --no-fatal-infos --no-fatal-warnings lib test
 
       - name: Build iOS without signing
         script: |

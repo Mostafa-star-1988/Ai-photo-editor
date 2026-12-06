@@ -591,8 +591,8 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
       _imageLayers = _imageLayers.map((layer) {
         if (layer.id != id) return layer;
         return layer.copyWith(
-          x: (layer.x + dx / canvasSize.width).clamp(0.0, 0.88),
-          y: (layer.y + dy / canvasSize.height).clamp(0.0, 0.94),
+          x: (layer.x + dx / canvasSize.width).clamp(0.0, 0.88).toDouble(),
+          y: (layer.y + dy / canvasSize.height).clamp(0.0, 0.94).toDouble(),
         );
       }).toList();
     });

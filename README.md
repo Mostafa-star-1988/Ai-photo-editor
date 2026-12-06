@@ -5,14 +5,15 @@ AI Studio is an iPhone-first photo editing and design app.
 ## Current app capabilities
 
 - Import an image from the iPhone photo library or camera.
-- Open the manual editor powered by \`pro_image_editor\`.
-- Export the edited image to the photo library.
+- Open the manual editor powered by \`pro_image_editor\` for crop, drawing, text, stickers, and other supported editing tools.
+- Save the edited image to the iPhone photo library.
 - Generate starter canvases from built-in social post, story, and poster presets.
-- Use the command box for local actions: opening the editor, opening templates, importing an image, and saving.
+- Run a small set of offline image commands: brighten, darken, contrast, saturation, grayscale, sepia, horizontal flip, and 90-degree rotation.
+- Use the command box for local actions such as opening the editor, opening templates, importing an image, saving, and supported offline adjustments.
 
 ## AI image-editing backend
 
-The app does not embed a provider API key. Configure a trusted HTTPS backend URL at build time:
+Arbitrary natural-language image generation/editing requires a trusted backend. The app does not embed a provider API key. Configure the backend URL at build time:
 
 \`\`\`bash
 flutter build ios --release --no-codesign --dart-define=AI_BACKEND_URL=https://YOUR_BACKEND_HOST/image-edit
@@ -32,4 +33,4 @@ Codemagic creates a fresh iOS platform project because the previously committed 
 
 ## Remaining development
 
-The preset designs are starter canvases, not a full Canva template library. The manual editor provides the current editing surface. Advanced layer-based project persistence, richer templates, and provider-specific generative AI remain future development work.
+The built-in presets are starter canvases, not a full Canva template library. The manual editor provides the current editing surface; advanced editable multi-layer project persistence, richer templates, background removal provider integration, and provider-specific generative AI remain further development work.

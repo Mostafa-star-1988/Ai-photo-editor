@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:ai_photo_editor/services/image_processor.dart';
 import 'package:ai_photo_editor/services/project_storage.dart';
+import 'package:ai_photo_editor/services/design_layers.dart';
 
 void main() {
   Uint8List fixture() {
@@ -53,6 +54,44 @@ void main() {
       ),
       throwsFormatException,
     );
+  });
+
+  test('text layers preserve editable properties through JSON', () {
+    final layer = TextDesignLayer(
+      id: 'text-1',
+      text: 'عنوان تجريبي',
+      x: 0.2,
+      y: 0.4,
+      fontSize: 38,
+      color: '#FFFFD166',
+      bold: true,
+    );
+    final restored = LayerComposer.decode(
+      <Object?>[layer.toJson()],
+    );
+    expect(restored, hasLength(1));
+    expect(restored.single.text, layer.text);
+    expect(restored.single.x, layer.x);
+    expect(restored.single.color, layer.color);
+  });
+
+  test('image layers preserve their embedded image and geometry', () {
+    final layer = ImageDesignLayer(
+      id: 'image-1',
+      assetKey: 'asset-1',
+      assetBase64: 'cG5n',
+      x: 0.1,
+      y: 0.2,
+      width: 0.3,
+      height: 0.4,
+    );
+    final restored = LayerComposer.decodeImages(
+      <Object?>[layer.toJson()],
+    );
+    expect(restored, hasLength(1));
+    expect(restored.single.assetBase64, 'cG5n');
+    expect(restored.single.width, 0.3);
+    expect(restored.single.height, 0.4);
   });
 
   test('saved project metadata serializes and restores', () {

@@ -1,7 +1,7 @@
 
 workflows:
   ios-ipa-unsigned:
-    name: AI Photo Editor - iOS Unsigned IPA
+    name: AI Photo Editor - iOS Build
     max_build_duration: 60
     instance_type: mac_mini_m2
 
@@ -11,7 +11,7 @@ workflows:
       cocoapods: default
 
     scripts:
-      - name: Check Flutter project
+      - name: Check project
         script: |
           flutter --version
           flutter doctor -v
@@ -25,13 +25,14 @@ workflows:
 
       - name: Get Flutter packages
         script: |
+          flutter clean
           flutter pub get
 
-      - name: Configure Photo Permissions
+      - name: Configure iOS permissions
         script: |
-          /usr/libexec/PlistBuddy -c "Add :NSPhotoLibraryUsageDescription string نحتاج الوصول للصور لتعديلها" ios/Runner/Info.plist || true
-          /usr/libexec/PlistBuddy -c "Add :NSCameraUsageDescription string نحتاج الوصول للكاميرا لالتقاط الصور" ios/Runner/Info.plist || true
-          /usr/libexec/PlistBuddy -c "Add :NSPhotoLibraryAddUsageDescription string نحتاج حفظ الصور المعدلة في مكتبة الصور" ios/Runner/Info.plist || true
+          /usr/libexec/PlistBuddy -c "Add :NSPhotoLibraryUsageDescription string نحتاج الوصول للصور لاختيار الصور وتعديلها" ios/Runner/Info.plist || true
+          /usr/libexec/PlistBuddy -c "Add :NSPhotoLibraryAddUsageDescription string نحتاج حفظ الصور المعدلة" ios/Runner/Info.plist || true
+          /usr/libexec/PlistBuddy -c "Add :NSCameraUsageDescription string نحتاج الكاميرا لالتقاط الصور" ios/Runner/Info.plist || true
 
       - name: Install CocoaPods
         script: |
@@ -39,7 +40,11 @@ workflows:
           pod install --repo-update
           cd ..
 
-      - name: Build iOS without code signing
+      - name: Analyze Flutter
+        script: |
+          flutter analyze
+
+      - name: Build iOS
         script: |
           flutter build ios --release --no-codesign
 
@@ -53,4 +58,3 @@ workflows:
     artifacts:
       - build/ios/ipa/AI_Photo_Editor.ipa
       - build/ios/iphoneos/Runner.app
-      - flutter_drive.log

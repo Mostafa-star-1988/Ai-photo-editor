@@ -199,10 +199,10 @@ class LayerComposer {
         final assetFrame = await assetCodec.getNextFrame();
         final assetImage = assetFrame.image;
         final destination = ui.Rect.fromLTWH(
-          layer.x.clamp(0.0, 1.0) * image.width,
-          layer.y.clamp(0.0, 1.0) * image.height,
-          layer.width.clamp(0.02, 1.0) * image.width,
-          layer.height.clamp(0.02, 1.0) * image.height,
+          (layer.x.clamp(0.0, 1.0) * image.width).toDouble(),
+          (layer.y.clamp(0.0, 1.0) * image.height).toDouble(),
+          (layer.width.clamp(0.02, 1.0) * image.width).toDouble(),
+          (layer.height.clamp(0.02, 1.0) * image.height).toDouble(),
         );
         canvas.save();
         canvas.translate(destination.center.dx, destination.center.dy);
@@ -251,12 +251,13 @@ class LayerComposer {
         )..layout(maxWidth: image.width * 0.88);
         canvas.save();
         final offset = ui.Offset(
-          layer.x.clamp(0.0, 1.0) * image.width,
-          layer.y.clamp(0.0, 1.0) * image.height,
+          (layer.x.clamp(0.0, 1.0) * image.width).toDouble(),
+          (layer.y.clamp(0.0, 1.0) * image.height).toDouble(),
         );
         canvas.translate(offset.dx, offset.dy);
         canvas.rotate(layer.rotation);
         painter.paint(canvas, ui.Offset.zero);
+        painter.dispose();
         canvas.restore();
       }
     }

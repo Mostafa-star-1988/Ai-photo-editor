@@ -4,6 +4,21 @@ import helmet from "helmet";
 import rateLimit from "express-rate-limit";
 
 const app = express();
+
+function hasValidImageSignature(buffer, mimeType) {
+  if (!Buffer.isBuffer(buffer)) return false;
+  if (mimeType === "image/png") {
+    return buffer.length >= 8 && buffer.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+  }
+  if (mimeType === "image/jpeg") {
+    return buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+  }
+  if (mimeType === "image/webp") {
+    return buffer.length >= 12 && buffer.toString("ascii", 0, 4) === "RIFF" && buffer.toString("ascii", 8, 12) === "WEBP";
+  }
+  return false;
+}
+
 app.disable("x-powered-by");
 app.use(helmet());
 app.use(rateLimit({
@@ -36,6 +51,9 @@ app.post("/image-edit", upload.single("image"), async (req, res) => {
     }
     if (!req.file) {
       return res.status(400).json({ error: "An image file is required." });
+    }
+    if (!hasValidImageSignature(req.file.buffer, req.file.mimetype)) {
+      return res.status(415).json({ error: "Image content does not match its declared file type." });
     }
 
     const form = new FormData();
@@ -78,7 +96,8 @@ app.post("/image-edit", upload.single("image"), async (req, res) => {
     return res.status(200).send(image);
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unexpected server error";
-    return res.status(500).json({ error: message.slice(0, 300) });
+    console.error("Image edit request failed:", message);
+    return res.status(500).json({ error: "Image editing failed. Please try again later." });
   }
 });
 

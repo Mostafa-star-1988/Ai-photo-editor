@@ -12,19 +12,21 @@ class ImageProcessor {
     if (decoded == null) {
       throw const FormatException('صيغة الصورة غير مدعومة أو الملف تالف');
     }
+    // Respect EXIF orientation so portrait photos stay upright after export.
+    final oriented = img.bakeOrientation(decoded);
 
     final operation = options['operation'] as String? ?? 'adjust';
     final img.Image result = switch (operation) {
-      'brighten' => img.adjustColor(decoded, brightness: 1.18),
-      'darken' => img.adjustColor(decoded, brightness: 0.82),
-      'contrast' => img.adjustColor(decoded, contrast: 1.22),
-      'saturation' => img.adjustColor(decoded, saturation: 1.25),
-      'grayscale' => img.grayscale(decoded),
-      'sepia' => img.sepia(decoded),
-      'flip' => img.flipHorizontal(decoded),
-      'rotate' => img.copyRotate(decoded, angle: 90),
+      'brighten' => img.adjustColor(oriented, brightness: 1.18),
+      'darken' => img.adjustColor(oriented, brightness: 0.82),
+      'contrast' => img.adjustColor(oriented, contrast: 1.22),
+      'saturation' => img.adjustColor(oriented, saturation: 1.25),
+      'grayscale' => img.grayscale(oriented),
+      'sepia' => img.sepia(oriented),
+      'flip' => img.flipHorizontal(oriented),
+      'rotate' => img.copyRotate(oriented, angle: 90),
       'adjust' => img.adjustColor(
-          decoded,
+          oriented,
           brightness: (options['brightness'] as num?)?.toDouble() ?? 1,
           contrast: (options['contrast'] as num?)?.toDouble() ?? 1,
           saturation: (options['saturation'] as num?)?.toDouble() ?? 1,

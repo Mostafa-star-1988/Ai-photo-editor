@@ -1,4 +1,6 @@
 import 'dart:typed_data';
+
+import 'package:flutter/foundation.dart' show compute;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -7,6 +9,7 @@ import 'package:http/http.dart' as http;
 import 'package:image/image.dart' as img;
 import 'package:image_picker/image_picker.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
+import 'services/image_processor.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -183,15 +186,18 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
       _status = 'جاري تطبيق ضبط الصورة...';
     });
     try {
-      final decoded = img.decodeImage(source);
-      if (decoded == null) throw Exception('صيغة الصورة غير مدعومة');
-      final adjusted = img.adjustColor(
-        decoded,
-        brightness: settings.brightness,
-        contrast: settings.contrast,
-        saturation: settings.saturation,
+      final output = await compute<Map<String, Object?>, Uint8List>(
+        processImageInBackground,
+        <String, Object?>{
+          'source': source,
+          'options': <String, Object?>{
+            'operation': 'adjust',
+            'brightness': settings.brightness,
+            'contrast': settings.contrast,
+            'saturation': settings.saturation,
+          },
+        },
       );
-      final output = Uint8List.fromList(img.encodeJpg(adjusted, quality: 96));
       if (!mounted) return;
       _setEditedImage(output, 'تم تطبيق ضبط الإضاءة والألوان');
       _message('تم تطبيق التعديلات اليدوية');
@@ -306,79 +312,59 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
     final source = _currentImageBytes;
     if (source == null) return false;
 
-    img.Image? decoded;
+    String? operation;
     String? completedLabel;
 
+    if (_hasAny(command, ['تفتيح', 'افتح الصورة', 'زود الإضاءة', 'أكثر سطوع', 'brighten', 'brighter'])) {
+      operation = 'brighten';
+      completedLabel = 'تم تفتيح الصورة';
+    } else if (_hasAny(command, ['تغميق', 'قلل الإضاءة', 'أغمق', 'darken', 'darker'])) {
+      operation = 'darken';
+      completedLabel = 'تم تغميق الصورة';
+    } else if (_hasAny(command, ['التباين', 'زود التباين', 'contrast'])) {
+      operation = 'contrast';
+      completedLabel = 'تم تحسين التباين';
+    } else if (_hasAny(command, ['التشبع', 'الألوان أقوى', 'زود الألوان', 'saturation'])) {
+      operation = 'saturation';
+      completedLabel = 'تم تعزيز تشبع الألوان';
+    } else if (_hasAny(command, ['أبيض وأسود', 'ابيض واسود', 'رمادي', 'grayscale', 'black and white'])) {
+      operation = 'grayscale';
+      completedLabel = 'تم تحويل الصورة إلى أبيض وأسود';
+    } else if (_hasAny(command, ['سيبيا', 'sepia'])) {
+      operation = 'sepia';
+      completedLabel = 'تم تطبيق تأثير سيبيا';
+    } else if (_hasAny(command, ['اعكس الصورة', 'اقلب أفقي', 'انعكاس أفقي', 'flip horizontal', 'mirror'])) {
+      operation = 'flip';
+      completedLabel = 'تم عكس الصورة أفقيًا';
+    } else if (_hasAny(command, ['لف الصورة', 'تدوير 90', 'دور الصورة', 'rotate 90'])) {
+      operation = 'rotate';
+      completedLabel = 'تم تدوير الصورة 90 درجة';
+    }
+
+    if (operation == null || completedLabel == null) return false;
+
+    setState(() {
+      _busy = true;
+      _status = 'جاري تطبيق التعديل محليًا...';
+    });
     try {
-      if (_hasAny(command, ['تفتيح', 'افتح الصورة', 'زود الإضاءة', 'أكثر سطوع', 'brighten', 'brighter'])) {
-        decoded = img.decodeImage(source);
-        if (decoded != null) {
-          decoded = img.adjustColor(decoded, brightness: 1.18);
-          completedLabel = 'تم تفتيح الصورة';
-        }
-      } else if (_hasAny(command, ['تغميق', 'قلل الإضاءة', 'أغمق', 'darken', 'darker'])) {
-        decoded = img.decodeImage(source);
-        if (decoded != null) {
-          decoded = img.adjustColor(decoded, brightness: 0.82);
-          completedLabel = 'تم تغميق الصورة';
-        }
-      } else if (_hasAny(command, ['التباين', 'زود التباين', 'contrast'])) {
-        decoded = img.decodeImage(source);
-        if (decoded != null) {
-          decoded = img.adjustColor(decoded, contrast: 1.22);
-          completedLabel = 'تم تحسين التباين';
-        }
-      } else if (_hasAny(command, ['التشبع', 'الألوان أقوى', 'زود الألوان', 'saturation'])) {
-        decoded = img.decodeImage(source);
-        if (decoded != null) {
-          decoded = img.adjustColor(decoded, saturation: 1.25);
-          completedLabel = 'تم تعزيز تشبع الألوان';
-        }
-      } else if (_hasAny(command, ['أبيض وأسود', 'ابيض واسود', 'رمادي', 'grayscale', 'black and white'])) {
-        decoded = img.decodeImage(source);
-        if (decoded != null) {
-          decoded = img.grayscale(decoded);
-          completedLabel = 'تم تحويل الصورة إلى أبيض وأسود';
-        }
-      } else if (_hasAny(command, ['سيبيا', 'sepia'])) {
-        decoded = img.decodeImage(source);
-        if (decoded != null) {
-          decoded = img.sepia(decoded);
-          completedLabel = 'تم تطبيق تأثير سيبيا';
-        }
-      } else if (_hasAny(command, ['اعكس الصورة', 'اقلب أفقي', 'انعكاس أفقي', 'flip horizontal', 'mirror'])) {
-        decoded = img.decodeImage(source);
-        if (decoded != null) {
-          decoded = img.flipHorizontal(decoded);
-          completedLabel = 'تم عكس الصورة أفقيًا';
-        }
-      } else if (_hasAny(command, ['لف الصورة', 'تدوير 90', 'دور الصورة', 'rotate 90'])) {
-        decoded = img.decodeImage(source);
-        if (decoded != null) {
-          decoded = img.copyRotate(decoded, angle: 90);
-          completedLabel = 'تم تدوير الصورة 90 درجة';
-        }
-      }
-
-      if (completedLabel == null || decoded == null) return false;
-
-      setState(() {
-        _busy = true;
-        _status = 'جاري تطبيق التعديل محليًا...';
-      });
-      await Future<void>.delayed(Duration.zero);
-      final output = Uint8List.fromList(img.encodeJpg(decoded, quality: 94));
+      final output = await compute<Map<String, Object?>, Uint8List>(
+        processImageInBackground,
+        <String, Object?>{
+          'source': source,
+          'options': <String, Object?>{'operation': operation},
+        },
+      );
       if (!mounted) return true;
-      _setEditedImage(output, completedLabel!);
+      _setEditedImage(output, completedLabel);
       _promptController.clear();
       _message(completedLabel);
-      return true;
     } catch (error) {
       _message('تعذر تطبيق التعديل المحلي: ' + error.toString());
-      return true;
     } finally {
-      if (mounted && _busy) setState(() => _busy = false);
+      if (mounted) setState(() => _busy = false);
     }
+    return true;
   }
 
   Future<void> _sendPromptToBackend(String prompt) async {

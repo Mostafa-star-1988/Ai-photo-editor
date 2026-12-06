@@ -529,7 +529,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
                 const Padding(
                   padding: EdgeInsets.all(20),
                   child: Text('لا توجد طبقات بعد. أضف نصًا أو صورة مستقلة إلى التصميم.'),
-                )
+                ),
               ..._textLayers.map((layer) => ListTile(
                   leading: const Icon(Icons.title),
                   title: Text(layer.text, maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -633,6 +633,27 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
       );
       return;
     }
+    final allowUpload = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('إرسال الصورة لخدمة الذكاء الاصطناعي؟'),
+        content: const Text(
+          'سيتم إرسال الصورة الحالية والأمر المكتوب إلى خادم AI لمعالجتهما. '
+          'لا تتابع إذا كانت الصورة تحتوي على معلومات خاصة لا تريد مشاركتها.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('إلغاء'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('موافق وإرسال'),
+          ),
+        ],
+      ),
+    );
+    if (allowUpload != true || !mounted) return;
     await _sendPromptToBackend(prompt);
   }
 

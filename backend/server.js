@@ -57,7 +57,7 @@ app.post("/image-edit", upload.single("image"), async (req, res) => {
     }
 
     const form = new FormData();
-    form.append("model", process.env.OPENAI_IMAGE_MODEL || "gpt-image-2");
+    form.append("model", process.env.OPENAI_IMAGE_MODEL || "gpt-image-1.5");
     form.append("prompt", prompt);
     form.append("size", "1024x1024");
     form.append("quality", "medium");

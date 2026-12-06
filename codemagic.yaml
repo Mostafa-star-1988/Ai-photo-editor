@@ -38,25 +38,33 @@ workflows:
 
       - name: Generate a fresh iOS Xcode project
         script: |
-          set -e
+          set -Eeuo pipefail
+          set -x
+          trap 'status=$?; echo "FAILED at line $LINENO (exit $status)"; exit $status' ERR
 
-          # Generate iOS files in a temporary Flutter project so the app's
-          # pubspec.yaml and lib/main.dart are never overwritten.
-          set -e
-          TEMP_SCAFFOLD="$(mktemp -d)/ai_photo_editor"
+          TEMP_ROOT="$(mktemp -d)"
+          TEMP_SCAFFOLD="$TEMP_ROOT/ai_photo_editor"
+
+          echo "Generating temporary Flutter iOS scaffold at: $TEMP_SCAFFOLD"
           flutter create --platforms=ios --project-name ai_photo_editor "$TEMP_SCAFFOLD"
 
-          rm -rf ios Ios
-          cp -R "$TEMP_SCAFFOLD/ios" ./ios
+          echo "Checking generated temporary iOS files"
+          test -s "$TEMP_SCAFFOLD/ios/Runner.xcodeproj/project.pbxproj"
+          test -f "$TEMP_SCAFFOLD/ios/Runner/Info.plist"
+          test -f "$TEMP_SCAFFOLD/ios/Podfile"
 
+          echo "Copying generated iOS folder into the application"
+          rm -rf ios Ios
+          ditto "$TEMP_SCAFFOLD/ios" "$PWD/ios"
+
+          echo "Checking copied Xcode project"
           test -s ios/Runner.xcodeproj/project.pbxproj
           test -f ios/Runner/Info.plist
           test -f ios/Podfile
-          grep -q 'PBXProject' ios/Runner.xcodeproj/project.pbxproj
-
-          echo "Generated Xcode project:"
           ls -la ios/Runner.xcodeproj
-          xcodebuild -list -project ios/Runner.xcodeproj
+
+          echo "Validating Xcode project"
+          xcodebuild -list -project "$PWD/ios/Runner.xcodeproj"
 
       - name: Clean project and resolve packages
         script: |

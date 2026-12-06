@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:flutter/painting.dart';
+
 class TextDesignLayer {
   const TextDesignLayer({
     required this.id,
@@ -74,7 +76,6 @@ class TextDesignLayer {
       );
 }
 
-
 class ImageDesignLayer {
   const ImageDesignLayer({
     required this.id,
@@ -96,7 +97,13 @@ class ImageDesignLayer {
   final double width;
   final double height;
 
-  ImageDesignLayer copyWith({double? x, double? y, double? width, double? height, double? rotation}) =>
+  ImageDesignLayer copyWith({
+    double? x,
+    double? y,
+    double? width,
+    double? height,
+    double? rotation,
+  }) =>
       ImageDesignLayer(
         id: id,
         assetKey: assetKey,
@@ -119,7 +126,8 @@ class ImageDesignLayer {
         'height': height,
       };
 
-  factory ImageDesignLayer.fromJson(Map<String, dynamic> json) => ImageDesignLayer(
+  factory ImageDesignLayer.fromJson(Map<String, dynamic> json) =>
+      ImageDesignLayer(
         id: json['id'] as String,
         assetKey: json['assetKey'] as String,
         assetBase64: json['assetBase64'] as String,
@@ -239,23 +247,23 @@ class LayerComposer {
             ) ??
             0xFFFFFFFF;
         final alignment = layer.alignment == 'right'
-            ? ui.TextAlign.right
+            ? TextAlign.right
             : layer.alignment == 'left'
-                ? ui.TextAlign.left
-                : ui.TextAlign.center;
-        final painter = ui.TextPainter(
-          text: ui.TextSpan(
+                ? TextAlign.left
+                : TextAlign.center;
+        final painter = TextPainter(
+          text: TextSpan(
             text: layer.text,
-            style: ui.TextStyle(
-              color: ui.Color(colorValue),
+            style: TextStyle(
+              color: Color(colorValue),
               fontSize: layer.fontSize,
-              fontWeight: layer.bold ? ui.FontWeight.bold : ui.FontWeight.normal,
-              shadows: const <ui.Shadow>[
-                ui.Shadow(color: ui.Color(0x99000000), blurRadius: 5, offset: ui.Offset(1, 2)),
+              fontWeight: layer.bold ? FontWeight.bold : FontWeight.normal,
+              shadows: const <Shadow>[
+                Shadow(color: Color(0x99000000), blurRadius: 5, offset: Offset(1, 2)),
               ],
             ),
           ),
-          textDirection: ui.TextDirection.rtl,
+          textDirection: TextDirection.rtl,
           textAlign: alignment,
           maxLines: 8,
         )..layout(maxWidth: image.width * 0.88);

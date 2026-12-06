@@ -1,23 +1,39 @@
+
 name: ai_photo_editor
-description: AI Photo Editor like PicsArt
+description: AI Photo Editor - Professional Photo Editing App
 publish_to: 'none'
 version: 1.0.0+1
 
 environment:
-  sdk: '>=3.2.0 <4.0.0'
+  sdk: '>=3.6.0 <4.0.0'
 
 dependencies:
   flutter:
     sdk: flutter
-  image_picker: ^1.0.7
+
+  flutter_localizations:
+    sdk: flutter
+
+  cupertino_icons: ^1.0.8
+
+  # Image Editing
+  image_picker: ^1.1.2
   pro_image_editor: ^3.0.0
-  http: ^1.2.0
-  path_provider: ^2.1.2
+
+  # Network
+  http: ^1.2.2
+
+  # File Management
+  path_provider: ^2.1.5
+
+  # Image Processing
+  image: ^4.3.0
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
-  flutter_lints: ^3.0.0
+
+  flutter_lints: ^5.0.0
 
 flutter:
   uses-material-design: true

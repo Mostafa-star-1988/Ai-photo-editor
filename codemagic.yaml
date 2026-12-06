@@ -55,7 +55,8 @@ workflows:
       - name: Build iOS without signing
         script: |
           set -e
-          flutter build ios --release --no-codesign --dart-define=AI_BACKEND_URL="$AI_BACKEND_URL"
+          AI_BACKEND_URL_VALUE="${AI_BACKEND_URL:-}"
+          flutter build ios --release --no-codesign --dart-define="AI_BACKEND_URL=$AI_BACKEND_URL_VALUE"
 
       - name: Package unsigned IPA
         script: |

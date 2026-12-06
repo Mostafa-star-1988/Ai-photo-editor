@@ -7,6 +7,16 @@ void main() {
 
     expect(find.text('AI Studio'), findsOneWidget);
     expect(find.text('مساعد الذكاء الاصطناعي'), findsOneWidget);
+
+    // The primary tool tiles are below the editor preview in a scrollable list.
+    // Scroll them into the widget tree before asserting their labels.
+    await tester.scrollUntilVisible(
+      find.text('محرر الصور'),
+      400,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+
     expect(find.text('محرر الصور'), findsOneWidget);
     expect(find.text('قوالب التصميم'), findsOneWidget);
   });

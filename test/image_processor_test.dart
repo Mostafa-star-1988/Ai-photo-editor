@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -92,6 +93,50 @@ void main() {
     expect(restored.single.assetBase64, 'cG5n');
     expect(restored.single.width, 0.3);
     expect(restored.single.height, 0.4);
+  });
+
+  test('layer order serializes and restores mixed layer kinds', () {
+    final order = <DesignLayerOrderEntry>[
+      const DesignLayerOrderEntry(kind: DesignLayerKind.image, id: 'image-1'),
+      const DesignLayerOrderEntry(kind: DesignLayerKind.text, id: 'text-1'),
+    ];
+    final restored = LayerComposer.decodeOrder(
+      jsonDecode(LayerComposer.encodeOrder(order)),
+    );
+    expect(restored, hasLength(2));
+    expect(restored[0].kind, DesignLayerKind.image);
+    expect(restored[1].kind, DesignLayerKind.text);
+    expect(restored[1].id, 'text-1');
+  });
+
+  test('text and image layer rotation survive JSON round trip', () {
+    const text = TextDesignLayer(
+      id: 't',
+      text: 'Rotate',
+      x: 0.1,
+      y: 0.2,
+      fontSize: 30,
+      color: '#FFFFFFFF',
+      rotation: 0.5,
+    );
+    const image = ImageDesignLayer(
+      id: 'i',
+      assetKey: 'asset',
+      assetBase64: 'cG5n',
+      x: 0.2,
+      y: 0.3,
+      width: 0.4,
+      height: 0.5,
+      rotation: 1.2,
+    );
+    final decodedText = LayerComposer.decode(
+      <Object?>[jsonDecode(jsonEncode(text.toJson()))],
+    ).single;
+    final decodedImage = LayerComposer.decodeImages(
+      <Object?>[jsonDecode(jsonEncode(image.toJson()))],
+    ).single;
+    expect(decodedText.rotation, 0.5);
+    expect(decodedImage.rotation, 1.2);
   });
 
   test('saved project metadata serializes and restores', () {

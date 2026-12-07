@@ -185,7 +185,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
     await AiAuthService.instance.signOut();
     if (mounted) {
       setState(() => _aiSignedIn = false);
-      _message('تم تسجيل الخروج من خدمة AI');
+      _message('تم مسح جلسة AI المحفوظة على الجهاز');
     }
   }
 
@@ -1824,7 +1824,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
               ),
             ],
             IconButton(
-              tooltip: _aiSignedIn ? 'تسجيل الخروج من AI' : 'تسجيل الدخول لخدمة AI',
+              tooltip: _aiSignedIn ? 'مسح جلسة AI من الجهاز' : 'تسجيل الدخول لخدمة AI',
               onPressed: _busy || _saving
                   ? null
                   : (_aiSignedIn ? _signOutFromAi : _signInForAi),

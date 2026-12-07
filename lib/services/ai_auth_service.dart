@@ -5,8 +5,8 @@ class AiAuthService {
   AiAuthService._();
 
   static final AiAuthService instance = AiAuthService._();
-  static const FlutterAppAuth _appAuth = FlutterAppAuth();
-  static const FlutterSecureStorage _storage = FlutterSecureStorage();
+  static final FlutterAppAuth _appAuth = FlutterAppAuth();
+  static final FlutterSecureStorage _storage = FlutterSecureStorage();
 
   static const String _issuer = String.fromEnvironment('AI_AUTH_ISSUER');
   static const String _clientId = String.fromEnvironment('AI_AUTH_CLIENT_ID');

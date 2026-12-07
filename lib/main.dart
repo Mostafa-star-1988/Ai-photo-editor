@@ -106,14 +106,15 @@ const _presets = <DesignPreset>[
     caption: 'اكتب تهنئتك وأضف صورتك',
   ),
   DesignPreset(
-    title: 'إعلان منتج',
-    subtitle: 'مقاس 4:5',
-    icon: Icons.shopping_bag_outlined,
-    start: Color(0xFF203B37),
-    end: Color(0xFF70A99A),
-    heading: 'اكتشف الجديد',
-    caption: 'اعرض منتجك بطريقة مميزة',
+    title: 'إعلان منتج', subtitle: 'مقاس 4:5', icon: Icons.shopping_bag_outlined,
+    start: Color(0xFF203B37), end: Color(0xFF70A99A), heading: 'اكتشف الجديد', caption: 'اعرض منتجك بطريقة مميزة',
   ),
+  DesignPreset(title: 'غلاف بودكاست', subtitle: 'مقاس مربع', icon: Icons.headphones_rounded, start: Color(0xFF25223E), end: Color(0xFF7762B5), heading: 'مساحة للحوار', caption: 'أفكار تستحق الاستماع'),
+  DesignPreset(title: 'دعوة مناسبة', subtitle: 'مقاس 4:5', icon: Icons.mail_outline_rounded, start: Color(0xFF4A3430), end: Color(0xFFB98A65), heading: 'يسعدنا حضوركم', caption: 'موعد يجمعنا على الخير'),
+  DesignPreset(title: 'قائمة طعام', subtitle: 'مقاس عمودي', icon: Icons.restaurant_menu_rounded, start: Color(0xFF263C35), end: Color(0xFF789B79), heading: 'قائمة اليوم', caption: 'نكهات مختارة بعناية'),
+  DesignPreset(title: 'سيرة ذاتية', subtitle: 'مقاس A4', icon: Icons.badge_outlined, start: Color(0xFF253044), end: Color(0xFF647C9D), heading: 'نبذة مهنية', caption: 'خبراتك ومهاراتك في تصميم واضح'),
+  DesignPreset(title: 'عرض تقديمي', subtitle: 'مقاس 16:9', icon: Icons.slideshow_rounded, start: Color(0xFF35284C), end: Color(0xFF866BB0), heading: 'الفكرة تبدأ هنا', caption: 'عنوان عرضك التقديمي'),
+  DesignPreset(title: 'إعلان خصم', subtitle: 'مقاس 4:5', icon: Icons.local_offer_outlined, start: Color(0xFF4B252B), end: Color(0xFFCB6B68), heading: 'عرض لفترة محدودة', caption: 'اكتب تفاصيل العرض هنا'),
 ];
 
 class HomeEditorScreen extends StatefulWidget {
@@ -1179,13 +1180,13 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
 
   Future<Uint8List> _renderPreset(DesignPreset preset) async {
     const width = 1080.0;
-    final height = preset.title == 'قصة أو إعلان'
-        ? 1920.0
-        : preset.title == 'غلاف فيديو'
-            ? 608.0
-            : preset.title == 'بطاقة تهنئة'
-                ? 1080.0
-                : 1350.0;
+    final height = switch (preset.title) {
+      'قصة أو إعلان' || 'قائمة طعام' => 1920.0,
+      'غلاف فيديو' || 'عرض تقديمي' => 608.0,
+      'بطاقة تهنئة' || 'غلاف بودكاست' => 1080.0,
+      'سيرة ذاتية' => 1527.0,
+      _ => 1350.0,
+    };
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder, Rect.fromLTWH(0, 0, width, height));
     canvas.scale(1, height / 1350.0);

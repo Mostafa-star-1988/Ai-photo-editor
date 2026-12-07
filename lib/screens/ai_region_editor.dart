@@ -477,19 +477,14 @@ class _RegionSelectionPainter extends CustomPainter {
       final stroke = strokes[index];
       if (stroke.isEmpty) continue;
       final selectsPixels = strokeSelectModes[index];
-      final paint = selectsPixels
-          ? ui.Paint()
-            ..color = const ui.Color(0x889B70FF)
-            ..style = ui.PaintingStyle.stroke
-            ..strokeWidth = brushSize
-            ..strokeCap = ui.StrokeCap.round
-            ..strokeJoin = ui.StrokeJoin.round
-          : ui.Paint()
-            ..color = const ui.Color(0x886B7280)
-            ..style = ui.PaintingStyle.stroke
-            ..strokeWidth = brushSize
-            ..strokeCap = ui.StrokeCap.round
-            ..strokeJoin = ui.StrokeJoin.round;
+      final paint = ui.Paint()
+        ..color = selectsPixels
+            ? const ui.Color(0x889B70FF)
+            : const ui.Color(0x886B7280)
+        ..style = ui.PaintingStyle.stroke
+        ..strokeWidth = brushSize
+        ..strokeCap = ui.StrokeCap.round
+        ..strokeJoin = ui.StrokeJoin.round;
       final points = stroke
           .map((point) => ui.Offset(point.dx * size.width, point.dy * size.height))
           .toList();

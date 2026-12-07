@@ -11,6 +11,7 @@ import 'package:http_parser/http_parser.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:image/image.dart' as img;
 import 'package:pro_image_editor/pro_image_editor.dart';
+import 'screens/ai_region_editor.dart';
 import 'services/ai_auth_service.dart';
 import 'services/project_storage.dart';
 import 'services/image_processor.dart';
@@ -996,6 +997,20 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
       );
       return;
     }
+    final composedImage = await LayerComposer.compose(
+      _currentImageBytes!,
+      _textLayers,
+      imageLayers: _imageLayers,
+      shapeLayers: _shapeLayers,
+      layerOrder: _effectiveLayerOrder,
+    );
+    final selection = await Navigator.of(context).push<AiRegionEditResult>(
+      MaterialPageRoute<AiRegionEditResult>(
+        builder: (_) => AiRegionEditorScreen(imageBytes: composedImage),
+      ),
+    );
+    if (selection == null || !mounted) return;
+
     final allowUpload = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -1017,7 +1032,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
       ),
     );
     if (allowUpload != true || !mounted) return;
-    await _sendPromptToBackend(prompt);
+    await _sendPromptToBackend(prompt, maskBytes: selection.maskBytes);
   }
 
 
@@ -1152,7 +1167,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
     );
   }
 
-  Future<void> _sendPromptToBackend(String prompt) async {
+  Future<void> _sendPromptToBackend(String prompt, {required Uint8List maskBytes}) async {
     final imageBytes = _currentImageBytes;
     if (imageBytes == null) return;
     final endpoint = Uri.tryParse(_aiBackendUrl);
@@ -1220,14 +1235,20 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
       final request = http.MultipartRequest('POST', endpoint)
         ..headers['Authorization'] = 'Bearer $accessToken'
         ..fields['prompt'] = prompt
-        ..files.add(
+        ..files.addAll([
           http.MultipartFile.fromBytes(
             'image',
             aiInputBytes,
             filename: 'source-image.$imageExtension',
             contentType: MediaType('image', imageSubtype),
           ),
-        );
+          http.MultipartFile.fromBytes(
+            'mask',
+            maskBytes,
+            filename: 'selection-mask.png',
+            contentType: MediaType('image', 'png'),
+          ),
+        ]);
       final response = await request.send().timeout(const Duration(seconds: 120));
       final result = await response.stream.toBytes();
       if (!mounted) return;

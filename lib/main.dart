@@ -1506,7 +1506,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
       if (selected == null) return const SizedBox.shrink();
       return Positioned(left: canvasOrigin.dx + selected.x * canvasSize.width, top: canvasOrigin.dy + selected.y * canvasSize.height,
         width: selected.width * canvasSize.width, height: selected.height * canvasSize.height,
-        child: GestureDetector(onPanUpdate: (details) => _moveShapeLayer(selected.id, details.delta.dx, details.delta.dy, canvasSize), onDoubleTap: () => _addShapeLayer(existing: selected),
+        child: GestureDetector(onTap: () => setState(() => _selectedLayerKey = 'shape:${selected.id}'), onPanUpdate: (details) => _moveShapeLayer(selected.id, details.delta.dx, details.delta.dy, canvasSize), onDoubleTap: () => _addShapeLayer(existing: selected),
           child: _layerSelectionFrame(key: 'shape:${selected.id}', onSelect: () => setState(() => _selectedLayerKey = 'shape:${selected.id}'), onResize: (delta) => _resizeLayer(DesignLayerKind.shape, selected.id, delta.dx, delta.dy, canvasSize),
             child: Transform.rotate(angle: selected.rotation, child: CustomPaint(painter: _ShapeLayerPreviewPainter(shape: selected.shape, fill: Color(int.parse(selected.fillColor.substring(1), radix: 16)), stroke: Color(int.parse(selected.strokeColor.substring(1), radix: 16)), strokeWidth: selected.strokeWidth)))))));
     }
@@ -1538,7 +1538,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
             onResize: (delta) => _resizeLayer(DesignLayerKind.image, selectedLayer.id, delta.dx, delta.dy, canvasSize),
             child: DecoratedBox(
             decoration: BoxDecoration(
-              border: Border.all(color: _purple.withValues(alpha: 0.75)),
+              border: _selectedLayerKey == 'image:${selectedLayer.id}' ? Border.all(color: _purple, width: 2) : null,
             ),
             child: Transform.rotate(
               angle: selectedLayer.rotation,

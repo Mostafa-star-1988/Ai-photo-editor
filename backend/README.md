@@ -30,8 +30,9 @@ Register the exact redirect URI with the identity provider and enable authorizat
 ## Request contract
 
 - Health: `GET /health` (returns service status and whether AI configuration is enabled; no credentials or secrets).
-- Edit: `POST /image-edit` as multipart form data with `prompt` and `image` fields, plus the OIDC bearer token. The endpoint returns PNG bytes.
-- Accepted image types: JPEG, PNG, and WebP. Maximum upload size: 10 MB.
+- Edit: `POST /image-edit` as multipart form data with `prompt`, `image`, and `mask` fields, plus the OIDC bearer token. The endpoint returns PNG bytes.
+- The mobile client normalizes the flattened source to PNG before creating the selection mask. The source PNG and mask must have identical pixel dimensions; the mask must contain an alpha channel, be smaller than 4 MB, and have transparent pixels over the selected region.
+- Maximum source upload size: 50 MB. The server also limits decoded images to 16 megapixels.
 - Prompt length: 1–2000 characters.
 - The endpoint has a basic in-memory per-IP rate limit. It is not shared between instances and is not a substitute for distributed rate limiting, per-user quotas, abuse monitoring, or billing limits.
 
@@ -49,11 +50,11 @@ For local development, production HTTPS enforcement is disabled when `NODE_ENV` 
 ## Deployment checklist
 
 1. Configure the OIDC issuer, audience, and JWKS URL from the chosen identity provider.
-2. Integrate OIDC authorization-code flow with PKCE in the Flutter app and attach short-lived access tokens to AI requests.
+2. Register the native app callback URI and configure OIDC authorization-code flow with PKCE.
 3. Configure the provider key in the host's secret manager, never in source or the mobile app.
 4. Use HTTPS and correctly configure trusted proxy hops.
 5. Replace the in-memory rate limiter with a shared store and implement per-user quotas and abuse monitoring before public launch.
-6. Confirm image upload disclosure and user consent in the app.
+6. Test a PNG image and same-size transparent PNG mask with the chosen provider/model, then review the generated result.
 
 Do not expose this paid-provider endpoint publicly until authentication, shared rate limiting, quotas, monitoring, and billing controls are configured.
 

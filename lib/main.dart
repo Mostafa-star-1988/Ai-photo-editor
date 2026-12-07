@@ -205,6 +205,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
         _imageLayers = <ImageDesignLayer>[];
         _layerOrder = <DesignLayerOrderEntry>[];
         _shapeLayers = <ShapeDesignLayer>[];
+        _selectedLayerKey = null;
         _undoStack.clear();
         _redoStack.clear();
         _status = 'تم تحميل الصورة';
@@ -369,6 +370,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
         _imageLayers = LayerComposer.decodeImages(selected.imageLayersJson);
         _layerOrder = LayerComposer.decodeOrder(selected.layerOrderJson);
         _shapeLayers = LayerComposer.decodeShapes(selected.shapeLayersJson);
+        _selectedLayerKey = null;
         _undoStack.clear();
         _redoStack.clear();
         _status = 'تم فتح المشروع: ' + selected.name;
@@ -1281,6 +1283,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
                 _imageLayers = <ImageDesignLayer>[];
                 _layerOrder = <DesignLayerOrderEntry>[];
                 _shapeLayers = <ShapeDesignLayer>[];
+                _selectedLayerKey = null;
                 _status = 'قالب جديد: ' + preset.title;
               });
               _message('تم إنشاء القالب. افتح المحرر لتغيير النصوص وإضافة الصور.');
@@ -1407,8 +1410,10 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
     setState(() {
       if (kind == DesignLayerKind.image) {
         _imageLayers = _imageLayers.map((layer) => layer.id == id ? layer.copyWith(width: (layer.width + dx / canvasSize.width).clamp(0.08, 1.0).toDouble(), height: (layer.height + dy / canvasSize.height).clamp(0.08, 1.0).toDouble()) : layer).toList();
-      } else {
+      } else if (kind == DesignLayerKind.shape) {
         _shapeLayers = _shapeLayers.map((layer) => layer.id == id ? layer.copyWith(width: (layer.width + dx / canvasSize.width).clamp(0.08, 0.95).toDouble(), height: (layer.height + dy / canvasSize.height).clamp(0.04, 0.9).toDouble()) : layer).toList();
+      } else {
+        _textLayers = _textLayers.map((layer) => layer.id == id ? layer.copyWith(fontSize: (layer.fontSize + dy * 0.35).clamp(12.0, 180.0).toDouble()) : layer).toList();
       }
     });
   }
@@ -1490,26 +1495,30 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
       top: canvasOrigin.dy + selectedLayer.y * canvasSize.height,
       child: GestureDetector(
         onTap: () => setState(() => _selectedLayerKey = 'text:${selectedLayer.id}'),
-        onPanUpdate: (details) => _moveTextLayer(
-          selectedLayer.id, details.delta.dx, details.delta.dy, canvasSize),
+        onPanUpdate: (details) => _moveTextLayer(selectedLayer.id, details.delta.dx, details.delta.dy, canvasSize),
         onDoubleTap: () => _addTextLayer(existing: selectedLayer),
         child: Transform.rotate(
           angle: selectedLayer.rotation,
-          child: Container(
-            constraints: BoxConstraints(maxWidth: canvasSize.width * 0.82),
-            padding: const EdgeInsets.all(5),
-            decoration: BoxDecoration(
-              border: Border.all(color: _purple.withValues(alpha: 0.65)),
-              color: Colors.black.withValues(alpha: 0.12),
-            ),
-            child: Text(
-              selectedLayer.text,
-              textDirection: TextDirection.rtl,
-              style: TextStyle(
-                color: Color(int.parse(selectedLayer.color.substring(1), radix: 16)),
-                fontSize: selectedLayer.fontSize.clamp(12, 38).toDouble(),
-                fontWeight: selectedLayer.bold ? FontWeight.bold : FontWeight.normal,
-                shadows: const [Shadow(color: Colors.black87, blurRadius: 5)],
+          child: _layerSelectionFrame(
+            key: 'text:${selectedLayer.id}',
+            onSelect: () => setState(() => _selectedLayerKey = 'text:${selectedLayer.id}'),
+            onResize: (delta) => _resizeLayer(DesignLayerKind.text, selectedLayer.id, delta.dx, delta.dy, canvasSize),
+            child: Container(
+              constraints: BoxConstraints(maxWidth: canvasSize.width * 0.82),
+              padding: const EdgeInsets.all(5),
+              decoration: BoxDecoration(
+                border: Border.all(color: _selectedLayerKey == 'text:${selectedLayer.id}' ? _purple : _purple.withValues(alpha: 0.65), width: _selectedLayerKey == 'text:${selectedLayer.id}' ? 2 : 1),
+                color: Colors.black.withValues(alpha: 0.12),
+              ),
+              child: Text(
+                selectedLayer.text,
+                textDirection: TextDirection.rtl,
+                style: TextStyle(
+                  color: Color(int.parse(selectedLayer.color.substring(1), radix: 16)),
+                  fontSize: selectedLayer.fontSize.clamp(12, 180).toDouble(),
+                  fontWeight: selectedLayer.bold ? FontWeight.bold : FontWeight.normal,
+                  shadows: const [Shadow(color: Colors.black87, blurRadius: 5)],
+                ),
               ),
             ),
           ),

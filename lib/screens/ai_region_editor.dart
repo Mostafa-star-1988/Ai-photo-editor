@@ -209,34 +209,42 @@ class _AiRegionEditorScreenState extends State<AiRegionEditorScreen> {
                     );
                     _previewWidth = displaySize.width;
                     return Center(
-                      child: SizedBox.fromSize(
-                        size: displaySize,
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onPanStart: (details) => _addPoint(
-                            details.localPosition,
-                            displaySize,
-                            start: true,
-                          ),
-                          onPanUpdate: (details) => _addPoint(
-                            details.localPosition,
-                            displaySize,
-                            start: false,
-                          ),
-                          child: Stack(
-                            fit: StackFit.expand,
-                            children: [
-                              Image.memory(widget.imageBytes, fit: BoxFit.fill),
-                              CustomPaint(
-                                painter: _RegionSelectionPainter(
-                                  strokes: _strokes
-                                      .map((stroke) => List<Offset>.of(stroke))
-                                      .toList(growable: false),
-                                  strokeSelectModes: List<bool>.of(_strokeSelectModes),
-                                  brushSize: _brushSize,
+                      child: InteractiveViewer(
+                        // Two-finger pinch zooms the canvas; a one-finger drag
+                        // remains dedicated to painting the selection.
+                        constrained: false,
+                        minScale: 1,
+                        maxScale: 5,
+                        boundaryMargin: const EdgeInsets.all(120),
+                        child: SizedBox.fromSize(
+                          size: displaySize,
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onPanStart: (details) => _addPoint(
+                              details.localPosition,
+                              displaySize,
+                              start: true,
+                            ),
+                            onPanUpdate: (details) => _addPoint(
+                              details.localPosition,
+                              displaySize,
+                              start: false,
+                            ),
+                            child: Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                Image.memory(widget.imageBytes, fit: BoxFit.fill),
+                                CustomPaint(
+                                  painter: _RegionSelectionPainter(
+                                    strokes: _strokes
+                                        .map((stroke) => List<Offset>.of(stroke))
+                                        .toList(growable: false),
+                                    strokeSelectModes: List<bool>.of(_strokeSelectModes),
+                                    brushSize: _brushSize,
+                                  ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
                       ),

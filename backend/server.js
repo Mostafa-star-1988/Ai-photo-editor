@@ -117,7 +117,7 @@ const imageEditLimiter = rateLimit({
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: {
-    fileSize: 10 * 1024 * 1024,
+    fileSize: 50 * 1024 * 1024,
     files: 2,
     fields: 1,
     fieldSize: 4 * 1024,
@@ -154,8 +154,9 @@ app.post(
       if (!sourceFile || !maskFile) {
         return res.status(400).json({ error: "Both an image and a selection mask are required." });
       }
-      if (!hasValidImageSignature(sourceFile.buffer, sourceFile.mimetype)) {
-        return res.status(415).json({ error: "Image content does not match its declared file type." });
+      if (sourceFile.mimetype !== "image/png" ||
+          !hasValidImageSignature(sourceFile.buffer, sourceFile.mimetype)) {
+        return res.status(415).json({ error: "The source image must be a valid PNG when using a transparent PNG selection mask." });
       }
       if (!hasValidImageSignature(maskFile.buffer, "image/png") ||
           maskFile.buffer.length >= 4 * 1024 * 1024) {
@@ -179,7 +180,13 @@ app.post(
 
       const form = new FormData();
       form.append("model", process.env.OPENAI_IMAGE_MODEL || "gpt-image-1.5");
-      form.append("prompt", prompt);
+      form.append(
+        "prompt",
+        "Edit only the region marked as transparent in the supplied mask. " +
+        "Preserve the unmasked parts of the original image, including their composition, " +
+        "objects, people, colors, and lighting. Blend the edited region naturally into " +
+        "the original image. User request: " + prompt
+      );
       form.append("size", "auto");
       form.append("quality", "medium");
       form.append("output_format", "png");

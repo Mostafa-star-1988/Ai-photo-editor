@@ -28,7 +28,7 @@ workflows:
           rm -rf ios Ios
           flutter create --platforms=ios --project-name ai_photo_editor --org com.mostafastar --no-pub .
           # Use an Apple-safe bundle identifier (no underscore).
-          sed -i '' 's/com\.prayerazan\.ai_photo_editor/com.prayerazan.aiphotoeditor/g' ios/Runner.xcodeproj/project.pbxproj
+          sed -i '' 's/com\.mostafastar\.ai_photo_editor/com.mostafastar.aiphotoeditor/g' ios/Runner.xcodeproj/project.pbxproj
           /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName AI Studio" ios/Runner/Info.plist || /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string AI Studio" ios/Runner/Info.plist
           # Register the scheme from the exact redirect URI used by the OIDC client.
           AI_AUTH_REDIRECT_URI_VALUE="${AI_AUTH_REDIRECT_URI:-com.mostafastar.aiphotoeditor:/oauthredirect}"

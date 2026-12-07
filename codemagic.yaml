@@ -52,7 +52,7 @@ workflows:
       - name: Validate production AI configuration
         script: |
           set -euo pipefail
-          AI_BACKEND_URL="${AI_BACKEND_URL:-https://aiphotoeditor-xnipgr86.back4.app/image-edit}"
+          AI_BACKEND_URL="${AI_BACKEND_URL:-https://ai-photo-editor-api.p27cjt27s5.workers.dev/image-edit}"
           export AI_BACKEND_URL
           AI_AUTH_ISSUER="${AI_AUTH_ISSUER:-https://dev-v5eud6zqeoxe0gd8.us.auth0.com/}"
           export AI_AUTH_ISSUER
@@ -107,7 +107,7 @@ workflows:
       - name: Build iOS without signing
         script: |
           set -e
-          AI_BACKEND_URL_VALUE="${AI_BACKEND_URL:-https://aiphotoeditor-xnipgr86.back4.app/image-edit}"
+          AI_BACKEND_URL_VALUE="${AI_BACKEND_URL:-https://ai-photo-editor-api.p27cjt27s5.workers.dev/image-edit}"
           AI_AUTH_ISSUER_VALUE="${AI_AUTH_ISSUER:-https://dev-v5eud6zqeoxe0gd8.us.auth0.com/}"
           AI_AUTH_CLIENT_ID_VALUE="${AI_AUTH_CLIENT_ID:-3H2zcJDI74CuqkvyXi3Wumjo6ILkS645}"
           AI_AUTH_REDIRECT_URI_VALUE="${AI_AUTH_REDIRECT_URI:-com.mostafastar.aiphotoeditor:/oauthredirect}"

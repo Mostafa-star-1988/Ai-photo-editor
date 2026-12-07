@@ -2,7 +2,7 @@ import 'dart:typed_data';
 import 'dart:convert';
 import 'dart:ui' as ui;
 
-import 'package:flutter/foundation.dart' show compute;
+import 'package:flutter/foundation.dart' show compute, kReleaseMode;
 
 import 'package:flutter/material.dart';
 import 'package:gal/gal.dart';
@@ -1113,10 +1113,29 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
     final imageBytes = _currentImageBytes;
     if (imageBytes == null) return;
     final endpoint = Uri.tryParse(_aiBackendUrl);
+    final isLoopback = endpoint != null &&
+        (endpoint.host == 'localhost' ||
+            endpoint.host == '127.0.0.1' ||
+            endpoint.host == '::1');
+    final isSecureEndpoint = endpoint != null &&
+        endpoint.scheme == 'https' &&
+        endpoint.userInfo.isEmpty &&
+        endpoint.fragment.isEmpty;
+    final isLocalDevelopmentEndpoint = !kReleaseMode &&
+        isLoopback &&
+        endpoint != null &&
+        endpoint.scheme == 'http' &&
+        endpoint.userInfo.isEmpty &&
+        endpoint.fragment.isEmpty;
     if (endpoint == null ||
-        !endpoint.hasScheme ||
-        (endpoint.scheme != 'https' && endpoint.scheme != 'http')) {
-      _message('عنوان خادم AI غير صالح. راجع إعداد AI_BACKEND_URL.');
+        !endpoint.hasAuthority ||
+        endpoint.host.isEmpty ||
+        endpoint.query.isNotEmpty ||
+        (!isSecureEndpoint && !isLocalDevelopmentEndpoint)) {
+      _message(
+        'عنوان خادم AI غير آمن أو غير صالح. استخدم HTTPS، '
+        'أو localhost أثناء التطوير فقط.',
+      );
       return;
     }
 
@@ -1160,6 +1179,12 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
       final response = await request.send().timeout(const Duration(seconds: 120));
       final result = await response.stream.toBytes();
       if (!mounted) return;
+      if (response.statusCode == 401 || response.statusCode == 403) {
+        throw Exception(
+          'الخادم يتطلب تسجيل دخول آمن قبل استخدام AI. '
+          'لم يتم إرسال مفتاح مزود AI من التطبيق.',
+        );
+      }
       if (response.statusCode < 200 || response.statusCode >= 300) {
         final body = String.fromCharCodes(result);
         throw Exception(

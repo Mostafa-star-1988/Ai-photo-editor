@@ -1418,6 +1418,75 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
     });
   }
 
+  void _duplicateSelectedLayer() {
+    final key = _selectedLayerKey;
+    if (key == null) return;
+    final id = DateTime.now().microsecondsSinceEpoch.toString();
+    setState(() {
+      if (key.startsWith('text:')) {
+        final source = _textLayers.where((item) => item.id == key.substring(5)).firstOrNull;
+        if (source == null) return;
+        final copy = TextDesignLayer(id: id, text: source.text, x: (source.x + 0.03).clamp(0.0, 0.88).toDouble(), y: (source.y + 0.03).clamp(0.0, 0.94).toDouble(), fontSize: source.fontSize, color: source.color, bold: source.bold, alignment: source.alignment, rotation: source.rotation);
+        _textLayers = [..._textLayers, copy];
+        _layerOrder = [..._effectiveLayerOrder, DesignLayerOrderEntry(kind: DesignLayerKind.text, id: id)];
+        _selectedLayerKey = 'text:$id';
+      } else if (key.startsWith('image:')) {
+        final source = _imageLayers.where((item) => item.id == key.substring(6)).firstOrNull;
+        if (source == null) return;
+        final copy = ImageDesignLayer(id: id, assetKey: 'asset_$id', assetBase64: source.assetBase64, x: (source.x + 0.03).clamp(0.0, 0.88).toDouble(), y: (source.y + 0.03).clamp(0.0, 0.94).toDouble(), width: source.width, height: source.height, rotation: source.rotation, mask: source.mask, frameColor: source.frameColor, frameWidth: source.frameWidth, opacity: source.opacity);
+        _imageLayers = [..._imageLayers, copy];
+        _layerOrder = [..._effectiveLayerOrder, DesignLayerOrderEntry(kind: DesignLayerKind.image, id: id)];
+        _selectedLayerKey = 'image:$id';
+      } else if (key.startsWith('shape:')) {
+        final source = _shapeLayers.where((item) => item.id == key.substring(6)).firstOrNull;
+        if (source == null) return;
+        final copy = ShapeDesignLayer(id: id, shape: source.shape, x: (source.x + 0.03).clamp(0.0, 0.88).toDouble(), y: (source.y + 0.03).clamp(0.0, 0.94).toDouble(), width: source.width, height: source.height, fillColor: source.fillColor, strokeColor: source.strokeColor, strokeWidth: source.strokeWidth, rotation: source.rotation);
+        _shapeLayers = [..._shapeLayers, copy];
+        _layerOrder = [..._effectiveLayerOrder, DesignLayerOrderEntry(kind: DesignLayerKind.shape, id: id)];
+        _selectedLayerKey = 'shape:$id';
+      }
+    });
+  }
+
+  void _deleteSelectedLayer() {
+    final key = _selectedLayerKey;
+    if (key == null) return;
+    setState(() {
+      if (key.startsWith('text:')) _textLayers = _textLayers.where((item) => item.id != key.substring(5)).toList();
+      if (key.startsWith('image:')) _imageLayers = _imageLayers.where((item) => item.id != key.substring(6)).toList();
+      if (key.startsWith('shape:')) _shapeLayers = _shapeLayers.where((item) => item.id != key.substring(6)).toList();
+      _layerOrder = _effectiveLayerOrder.where((entry) => '${entry.kind.name}:${entry.id}' != key).toList();
+      _selectedLayerKey = null;
+    });
+  }
+
+  void _centerSelectedLayer() {
+    final key = _selectedLayerKey;
+    if (key == null) return;
+    setState(() {
+      if (key.startsWith('text:')) _textLayers = _textLayers.map((item) => item.id == key.substring(5) ? item.copyWith(x: 0.5, y: 0.5) : item).toList();
+      if (key.startsWith('image:')) _imageLayers = _imageLayers.map((item) => item.id == key.substring(6) ? item.copyWith(x: (1 - item.width) / 2, y: (1 - item.height) / 2) : item).toList();
+      if (key.startsWith('shape:')) _shapeLayers = _shapeLayers.map((item) => item.id == key.substring(6) ? item.copyWith(x: (1 - item.width) / 2, y: (1 - item.height) / 2) : item).toList();
+    });
+  }
+
+  Widget _selectedLayerToolbar() => Positioned(
+    right: 10, bottom: 10,
+    child: Material(
+      color: const Color(0xEE211D32),
+      borderRadius: BorderRadius.circular(14),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          IconButton(tooltip: 'توسيط', visualDensity: VisualDensity.compact, onPressed: _centerSelectedLayer, icon: const Icon(Icons.center_focus_strong, color: Colors.white, size: 19)),
+          IconButton(tooltip: 'نسخ الطبقة', visualDensity: VisualDensity.compact, onPressed: _duplicateSelectedLayer, icon: const Icon(Icons.copy_rounded, color: Colors.white, size: 19)),
+          IconButton(tooltip: 'حذف الطبقة', visualDensity: VisualDensity.compact, onPressed: _deleteSelectedLayer, icon: const Icon(Icons.delete_outline_rounded, color: Colors.redAccent, size: 19)),
+          IconButton(tooltip: 'إلغاء التحديد', visualDensity: VisualDensity.compact, onPressed: () => setState(() => _selectedLayerKey = null), icon: const Icon(Icons.close_rounded, color: Colors.white70, size: 19)),
+        ]),
+      ),
+    ),
+  );
+
   Widget _buildLayerPreview(
     DesignLayerOrderEntry entry,
     Size canvasSize,
@@ -1607,6 +1676,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
               ),
               for (final entry in _effectiveLayerOrder)
                 _buildLayerPreview(entry, canvasSize, canvasOrigin),
+              if (_selectedLayerKey != null) _selectedLayerToolbar(),
             ],
           );
         },

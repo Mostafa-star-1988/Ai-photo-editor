@@ -138,7 +138,7 @@ void main() {
 
   test('shape kind is preserved in layer order', () {
     const entry = DesignLayerOrderEntry(kind: DesignLayerKind.shape, id: 'shape-1');
-    final restored = LayerComposer.decodeOrder(jsonDecode(jsonEncode(entry.toJson()))).single;
+    final restored = LayerComposer.decodeOrder(jsonDecode(jsonEncode(<Map<String, Object?>>[entry.toJson()]))).single;
     expect(restored.kind, DesignLayerKind.shape);
   });
 

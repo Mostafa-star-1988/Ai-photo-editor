@@ -33,6 +33,8 @@ class _AiRegionEditorScreenState extends State<AiRegionEditorScreen> {
   double _brushSize = 28;
   bool _selectMode = true;
   bool _creatingMask = false;
+  final Set<int> _activePointers = <int>{};
+  int? _drawingPointer;
 
   @override
   void initState() {
@@ -218,18 +220,36 @@ class _AiRegionEditorScreenState extends State<AiRegionEditorScreen> {
                         boundaryMargin: const EdgeInsets.all(120),
                         child: SizedBox.fromSize(
                           size: displaySize,
-                          child: GestureDetector(
+                          child: Listener(
                             behavior: HitTestBehavior.opaque,
-                            onPanStart: (details) => _addPoint(
-                              details.localPosition,
-                              displaySize,
-                              start: true,
-                            ),
-                            onPanUpdate: (details) => _addPoint(
-                              details.localPosition,
-                              displaySize,
-                              start: false,
-                            ),
+                            onPointerDown: (event) {
+                              _activePointers.add(event.pointer);
+                              if (_activePointers.length == 1) {
+                                _drawingPointer = event.pointer;
+                                _addPoint(event.localPosition, displaySize, start: true);
+                              } else {
+                                // A second pointer belongs to pinch zoom, not painting.
+                                _drawingPointer = null;
+                              }
+                            },
+                            onPointerMove: (event) {
+                              if (_activePointers.length == 1 &&
+                                  _drawingPointer == event.pointer) {
+                                _addPoint(event.localPosition, displaySize, start: false);
+                              }
+                            },
+                            onPointerUp: (event) {
+                              _activePointers.remove(event.pointer);
+                              if (_drawingPointer == event.pointer) {
+                                _drawingPointer = null;
+                              }
+                            },
+                            onPointerCancel: (event) {
+                              _activePointers.remove(event.pointer);
+                              if (_drawingPointer == event.pointer) {
+                                _drawingPointer = null;
+                              }
+                            },
                             child: Stack(
                               fit: StackFit.expand,
                               children: [

@@ -76,7 +76,7 @@ class _AiRegionEditorScreenState extends State<AiRegionEditorScreen> {
     });
   }
 
-  Future<Uint8List> _createMask() async {
+  Future<Uint8List> _createMask({bool fullImage = false}) async {
     final source = _decoded;
     final recorder = ui.PictureRecorder();
     final canvas = ui.Canvas(
@@ -84,14 +84,19 @@ class _AiRegionEditorScreenState extends State<AiRegionEditorScreen> {
       ui.Rect.fromLTWH(0, 0, source.width.toDouble(), source.height.toDouble()),
     );
 
-    // Opaque pixels are preserved; transparent brush strokes are edited.
-    canvas.drawRect(
-      ui.Rect.fromLTWH(0, 0, source.width.toDouble(), source.height.toDouble()),
-      ui.Paint()..color = const ui.Color(0xFFFFFFFF),
-    );
+    if (fullImage) {
+      // A fully transparent mask means the entire image is editable.
+      canvas.drawColor(const ui.Color(0x00000000), ui.BlendMode.src);
+    } else {
+      // Opaque pixels are preserved; transparent brush strokes are edited.
+      canvas.drawRect(
+        ui.Rect.fromLTWH(0, 0, source.width.toDouble(), source.height.toDouble()),
+        ui.Paint()..color = const ui.Color(0xFFFFFFFF),
+      );
+    }
 
     final strokeWidth = _brushSize * source.width / _previewWidth;
-    for (var index = 0; index < _strokes.length; index++) {
+    for (var index = 0; !fullImage && index < _strokes.length; index++) {
       final stroke = _strokes[index];
       if (stroke.isEmpty) continue;
       final selectsPixels = _strokeSelectModes[index];
@@ -129,12 +134,16 @@ class _AiRegionEditorScreenState extends State<AiRegionEditorScreen> {
     return data.buffer.asUint8List();
   }
 
-  Future<void> _finish() async {
+  Future<void> _finish({bool fullImage = false}) async {
     final prompt = _promptController.text.trim();
-    if (_strokes.isEmpty || prompt.isEmpty || _creatingMask) return;
+    if ((!fullImage && _strokes.isEmpty) ||
+        prompt.isEmpty ||
+        _creatingMask) {
+      return;
+    }
     setState(() => _creatingMask = true);
     try {
-      final mask = await _createMask();
+      final mask = await _createMask(fullImage: fullImage);
       final decodedMask = img.decodePng(mask);
       if (decodedMask == null) {
         throw const FormatException('تعذر قراءة قناع التحديد');
@@ -149,7 +158,7 @@ class _AiRegionEditorScreenState extends State<AiRegionEditorScreen> {
         }
       }
       if (!hasSelectedPixel) {
-        throw Exception('التحديد فارغ. استخدم فرشاة التحديد أولًا.');
+        throw Exception('لم يتم إنشاء منطقة قابلة للتعديل. حاول مرة أخرى.');
       }
       if (!mounted) return;
       Navigator.of(context).pop(
@@ -287,7 +296,7 @@ class _AiRegionEditorScreenState extends State<AiRegionEditorScreen> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   const Text(
-                    'حدد الجزء الذي تريد تغييره، ويمكنك استبعاد أي جزء بالفرشاة العكسية',
+                    'ارسم على الجزء المطلوب تغييره، أو اكتب طلبك واختر تعديل الصورة بالكامل. يدعم العربية والإنجليزية.',
                     textDirection: TextDirection.rtl,
                     style: TextStyle(fontWeight: FontWeight.w600),
                   ),
@@ -343,7 +352,7 @@ class _AiRegionEditorScreenState extends State<AiRegionEditorScreen> {
                     textDirection: TextDirection.rtl,
                     onChanged: (_) => setState(() {}),
                     decoration: InputDecoration(
-                      hintText: 'مثال: استبدل الكرسي بنبات أخضر',
+                      hintText: 'اكتب طلبك بالعربي أو English... مثال: غيّر الملابس إلى بدلة أنيقة',
                       filled: true,
                       fillColor: const Color(0xFF17151F),
                       border: OutlineInputBorder(
@@ -353,24 +362,45 @@ class _AiRegionEditorScreenState extends State<AiRegionEditorScreen> {
                     ),
                   ),
                   const SizedBox(height: 10),
-                  FilledButton.icon(
-                    onPressed: _strokes.isEmpty ||
-                            _promptController.text.trim().isEmpty ||
-                            _creatingMask
-                        ? null
-                        : _finish,
-                    icon: _creatingMask
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.auto_awesome_rounded),
-                    label: Text(_creatingMask ? 'جاري تجهيز التحديد...' : 'نفّذ التعديل بالذكاء الاصطناعي'),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: _accent,
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                    ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: _strokes.isEmpty ||
+                                  _promptController.text.trim().isEmpty ||
+                                  _creatingMask
+                              ? null
+                              : () => _finish(),
+                          icon: const Icon(Icons.brush_rounded),
+                          label: const Text('تعديل الجزء المحدد'),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: FilledButton.icon(
+                          onPressed: _promptController.text.trim().isEmpty ||
+                                  _creatingMask
+                              ? null
+                              : () => _finish(fullImage: true),
+                          icon: _creatingMask
+                              ? const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(strokeWidth: 2),
+                                )
+                              : const Icon(Icons.auto_awesome_rounded),
+                          label: const Text('تعديل الصورة بالكامل'),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: _accent,
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),

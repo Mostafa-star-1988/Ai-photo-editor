@@ -20,7 +20,7 @@ function readPositiveInteger(name, fallback, maximum) {
 }
 
 const trustProxyHops = process.env.TRUST_PROXY_HOPS === undefined
-  ? 0
+  ? (process.env.RENDER === "true" ? 1 : 0)
   : Number(process.env.TRUST_PROXY_HOPS);
 if (!Number.isInteger(trustProxyHops) || trustProxyHops < 0 || trustProxyHops > 5) {
   throw new Error("TRUST_PROXY_HOPS must be an integer between 0 and 5");
@@ -179,7 +179,12 @@ app.post(
       }
 
       const form = new FormData();
+      const imageQuality = process.env.OPENAI_IMAGE_QUALITY || "high";
+      if (!["low", "medium", "high"].includes(imageQuality)) {
+        return res.status(500).json({ error: "Image quality configuration is invalid." });
+      }
       form.append("model", process.env.OPENAI_IMAGE_MODEL || "gpt-image-1.5");
+      form.append("input_fidelity", "high");
       const editingInstructions = [
         "Understand the user's request in Arabic (including Egyptian colloquial Arabic), Modern Standard Arabic, or English.",
         "Interpret short prompts and single words as image-editing intents when reasonably clear: for example, 'غروب' means create a sunset atmosphere, 'سينمائي' means apply cinematic color and lighting, and 'بدلة' means change the visible outfit to a suitable formal suit.",
@@ -193,7 +198,7 @@ app.post(
       ].join(" ");
       form.append("prompt", editingInstructions + " User request: " + prompt);
       form.append("size", "auto");
-      form.append("quality", "medium");
+      form.append("quality", imageQuality);
       form.append("output_format", "png");
       form.append(
         "image[]",

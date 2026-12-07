@@ -37,7 +37,11 @@ class _AiRegionEditorScreenState extends State<AiRegionEditorScreen> {
     _promptController.text = widget.initialPrompt;
   }
 
-  img.Image get _decoded {
+  // Decode once: this screen rebuilds on every brush movement, so decoding
+  // the full-resolution source inside build would cause avoidable UI jank.
+  late final img.Image _decoded = _decodeSource();
+
+  img.Image _decodeSource() {
     final image = img.decodeImage(widget.imageBytes);
     if (image == null) {
       throw const FormatException('صيغة الصورة غير مدعومة');

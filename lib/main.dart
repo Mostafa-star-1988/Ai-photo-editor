@@ -87,6 +87,33 @@ const _presets = <DesignPreset>[
     heading: 'عرض مميز',
     caption: 'أضف صورتك ونصك الخاص',
   ),
+  DesignPreset(
+    title: 'غلاف فيديو',
+    subtitle: 'مقاس 16:9',
+    icon: Icons.play_circle_outline_rounded,
+    start: Color(0xFF18243E),
+    end: Color(0xFF5969B8),
+    heading: 'عنوان يجذب الانتباه',
+    caption: 'غلاف احترافي لفيديو جديد',
+  ),
+  DesignPreset(
+    title: 'بطاقة تهنئة',
+    subtitle: 'مقاس مربع',
+    icon: Icons.card_giftcard_rounded,
+    start: Color(0xFF4A263F),
+    end: Color(0xFFCA7197),
+    heading: 'لحظات جميلة تستحق الاحتفال',
+    caption: 'اكتب تهنئتك وأضف صورتك',
+  ),
+  DesignPreset(
+    title: 'إعلان منتج',
+    subtitle: 'مقاس 4:5',
+    icon: Icons.shopping_bag_outlined,
+    start: Color(0xFF203B37),
+    end: Color(0xFF70A99A),
+    heading: 'اكتشف الجديد',
+    caption: 'اعرض منتجك بطريقة مميزة',
+  ),
 ];
 
 class HomeEditorScreen extends StatefulWidget {
@@ -852,6 +879,18 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
     } else if (_hasAny(command, ['لف الصورة', 'تدوير 90', 'دور الصورة', 'rotate 90'])) {
       operation = 'rotate';
       completedLabel = 'تم تدوير الصورة 90 درجة';
+    } else if (_hasAny(command, ['تدوير 180', 'rotate 180'])) {
+      operation = 'rotate180';
+      completedLabel = 'تم تدوير الصورة 180 درجة';
+    } else if (_hasAny(command, ['تدوير 270', 'rotate 270'])) {
+      operation = 'rotate270';
+      completedLabel = 'تم تدوير الصورة 270 درجة';
+    } else if (_hasAny(command, ['اقلب رأسيًا', 'انعكاس رأسي', 'flip vertical'])) {
+      operation = 'flipVertical';
+      completedLabel = 'تم عكس الصورة رأسيًا';
+    } else if (_hasAny(command, ['اعكس الألوان', 'عكس الألوان', 'invert'])) {
+      operation = 'invert';
+      completedLabel = 'تم عكس ألوان الصورة';
     }
 
     if (operation == null || completedLabel == null) return false;
@@ -878,6 +917,66 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
       if (mounted) setState(() => _busy = false);
     }
     return true;
+  }
+
+  Future<void> _runQuickOperation(String command) async {
+    if (_currentImageBytes == null) {
+      _message('اختر صورة أولًا لاستخدام أدوات التعديل');
+      return;
+    }
+    await _applyLocalImageCommand(command);
+  }
+
+  Future<void> _openFilters() async {
+    if (_currentImageBytes == null) {
+      _message('اختر صورة أولًا لاستخدام الفلاتر');
+      return;
+    }
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      backgroundColor: _surface,
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 8, 18, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('الفلاتر والتأثيرات', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 6),
+              Text('تُطبّق على جهازك مباشرة دون رفع الصورة إلى الإنترنت.', style: TextStyle(color: Colors.white70, fontSize: 12)),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 9,
+                runSpacing: 9,
+                children: [
+                  for (final item in <({String label, String command, IconData icon})>[
+                    (label: 'أبيض وأسود', command: 'حوّل الصورة إلى أبيض وأسود', icon: Icons.tonality_rounded),
+                    (label: 'سيبيا', command: 'طبّق سيبيا', icon: Icons.filter_vintage_rounded),
+                    (label: 'ألوان أقوى', command: 'زود تشبع الألوان', icon: Icons.palette_outlined),
+                    (label: 'تباين', command: 'زود التباين', icon: Icons.contrast_rounded),
+                    (label: 'تفتيح', command: 'زود الإضاءة', icon: Icons.wb_sunny_outlined),
+                    (label: 'تغميق', command: 'قلل الإضاءة', icon: Icons.nightlight_outlined),
+                    (label: 'عكس الألوان', command: 'اعكس الألوان', icon: Icons.invert_colors_outlined),
+                    (label: 'انعكاس رأسي', command: 'اقلب رأسيًا', icon: Icons.flip_rounded),
+                  ])
+                    ActionChip(
+                      avatar: Icon(item.icon, size: 18, color: _purple),
+                      label: Text(item.label),
+                      onPressed: () {
+                        Navigator.pop(sheetContext);
+                        _runQuickOperation(item.command);
+                      },
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   Future<void> _sendPromptToBackend(String prompt) async {
@@ -1362,14 +1461,50 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
             ListView(
               padding: const EdgeInsets.fromLTRB(16, 6, 16, 28),
               children: [
-                Text('مساحة واحدة لكل أفكارك',
-                    textDirection: TextDirection.rtl,
-                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                        fontWeight: FontWeight.bold)),
-                const SizedBox(height: 5),
-                Text('حرّر يدويًا، صمّم من القوالب، أو استخدم أوامر AI.',
-                    textDirection: TextDirection.rtl,
-                    style: TextStyle(color: Colors.white.withValues(alpha: 0.58))),
+                Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      begin: Alignment.topRight,
+                      end: Alignment.bottomLeft,
+                      colors: [Color(0xFF39265D), Color(0xFF211D32), Color(0xFF17151F)],
+                    ),
+                    borderRadius: BorderRadius.circular(26),
+                    border: Border.all(color: _purple.withValues(alpha: 0.30)),
+                    boxShadow: [BoxShadow(color: _purple.withValues(alpha: 0.10), blurRadius: 24, offset: const Offset(0, 10))],
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(children: [
+                        Container(width: 42, height: 42,
+                          decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(14)),
+                          child: const Icon(Icons.auto_awesome_rounded, color: Color(0xFFD7C4FF))),
+                        const SizedBox(width: 11),
+                        const Expanded(child: Text('AI PHOTO STUDIO', style: TextStyle(letterSpacing: 1.5, fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFFD7C4FF)))),
+                        const Icon(Icons.circle, size: 7, color: Color(0xFF75D6AE)),
+                        const SizedBox(width: 5),
+                        const Text('جاهز', style: TextStyle(fontSize: 10, color: Color(0xFFB9E8D3))),
+                      ]),
+                      const SizedBox(height: 20),
+                      const Text('حوّل أفكارك إلى تصميم احترافي', textDirection: TextDirection.rtl,
+                        style: TextStyle(fontSize: 22, height: 1.35, fontWeight: FontWeight.bold)),
+                      const SizedBox(height: 7),
+                      Text('حرّر صورك، ركّب العناصر، وابدأ من قوالب جاهزة.', textDirection: TextDirection.rtl,
+                        style: TextStyle(color: Colors.white.withValues(alpha: 0.70), fontSize: 12)),
+                      const SizedBox(height: 17),
+                      Row(children: [
+                        Expanded(child: FilledButton.icon(onPressed: _busy || _saving ? null : _pickImage,
+                          icon: const Icon(Icons.add_photo_alternate_outlined, size: 18), label: const Text('ابدأ بصورة'),
+                          style: FilledButton.styleFrom(backgroundColor: _purple, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical: 13)))),
+                        const SizedBox(width: 9),
+                        Expanded(child: OutlinedButton.icon(onPressed: _busy || _saving ? null : _openTemplates,
+                          icon: const Icon(Icons.dashboard_customize_outlined, size: 18), label: const Text('استكشف القوالب'),
+                          style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: BorderSide(color: Colors.white.withValues(alpha: 0.25)), padding: const EdgeInsets.symmetric(vertical: 13)))),
+                      ]),
+                    ],
+                  ),
+                ),
                 const SizedBox(height: 18),
                 _buildPromptBox(),
                 const SizedBox(height: 16),
@@ -1379,8 +1514,14 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
                     style: TextStyle(color: Colors.white.withValues(alpha: 0.48),
                         fontSize: 11)),
                 const SizedBox(height: 18),
-                const Text('أدوات الاستوديو', textDirection: TextDirection.rtl,
-                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+                Row(
+                  textDirection: TextDirection.rtl,
+                  children: [
+                    const Expanded(child: Text('أدوات الاستوديو', textDirection: TextDirection.rtl,
+                      style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold))),
+                    Text('تعديل • تصميم • تركيب', style: TextStyle(color: Colors.white.withValues(alpha: 0.48), fontSize: 10)),
+                  ],
+                ),
                 const SizedBox(height: 11),
                 GridView.count(
                   crossAxisCount: 2,
@@ -1391,8 +1532,24 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
                   childAspectRatio: 1.35,
                   children: [
                     _featureTile(icon: Icons.tune_rounded, title: 'محرر الصور',
-                        subtitle: 'قص، نصوص، رسم، فلاتر وعناصر',
+                        subtitle: 'قص، رسم، نصوص وملصقات',
                         onTap: _openEditor),
+                    _featureTile(icon: Icons.auto_awesome_mosaic_rounded,
+                        title: 'الفلاتر والتأثيرات',
+                        subtitle: 'أبيض وأسود، سيبيا، ألوان وتباين',
+                        onTap: _openFilters),
+                    _featureTile(icon: Icons.crop_rotate_rounded,
+                        title: 'قص وتدوير',
+                        subtitle: 'قص حر وتعديل اتجاه الصورة',
+                        onTap: _openEditor),
+                    _featureTile(icon: Icons.text_fields_rounded,
+                        title: 'إضافة نص',
+                        subtitle: 'اكتب عنوانًا أو تعليقًا على التصميم',
+                        onTap: _addTextLayer),
+                    _featureTile(icon: Icons.add_photo_alternate_outlined,
+                        title: 'تركيب الصور',
+                        subtitle: 'أضف صورة فوق التصميم كطبقة مستقلة',
+                        onTap: _addImageLayer),
                     _featureTile(icon: Icons.dashboard_customize_rounded,
                         title: 'قوالب التصميم',
                         subtitle: 'منشورات وقصص وملصقات',

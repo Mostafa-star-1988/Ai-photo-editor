@@ -139,6 +139,8 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
   List<ImageDesignLayer> _imageLayers = <ImageDesignLayer>[];
   List<DesignLayerOrderEntry> _layerOrder = <DesignLayerOrderEntry>[];
   List<ShapeDesignLayer> _shapeLayers = <ShapeDesignLayer>[];
+  String? _selectedLayerKey;
+  String? _selectedLayerKey;
   final List<Uint8List> _undoStack = <Uint8List>[];
   final List<Uint8List> _redoStack = <Uint8List>[];
   bool _busy = false;
@@ -203,6 +205,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
         _imageLayers = <ImageDesignLayer>[];
         _layerOrder = <DesignLayerOrderEntry>[];
         _shapeLayers = <ShapeDesignLayer>[];
+        _selectedLayerKey = null;
         _undoStack.clear();
         _redoStack.clear();
         _status = 'تم تحميل الصورة';
@@ -367,6 +370,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
         _imageLayers = LayerComposer.decodeImages(selected.imageLayersJson);
         _layerOrder = LayerComposer.decodeOrder(selected.layerOrderJson);
         _shapeLayers = LayerComposer.decodeShapes(selected.shapeLayersJson);
+        _selectedLayerKey = null;
         _undoStack.clear();
         _redoStack.clear();
         _status = 'تم فتح المشروع: ' + selected.name;
@@ -529,6 +533,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
         _textLayers = [..._textLayers, result];
         _layerOrder = [..._effectiveLayerOrder, DesignLayerOrderEntry(kind: DesignLayerKind.text, id: result.id)];
       }
+      _selectedLayerKey = 'text:${result.id}';
       _status = 'تم تحديث طبقات التصميم';
     });
   }
@@ -563,6 +568,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
     setState(() {
       _imageLayers = [..._imageLayers, layer];
       _layerOrder = [..._effectiveLayerOrder, DesignLayerOrderEntry(kind: DesignLayerKind.image, id: layer.id)];
+      _selectedLayerKey = 'image:${layer.id}';
       _status = 'تمت إضافة طبقة صورة';
     });
   }
@@ -642,6 +648,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
       _imageLayers = _imageLayers
           .map((item) => item.id == updated.id ? updated : item)
           .toList();
+      _selectedLayerKey = 'image:${updated.id}';
       _status = 'تم تحديث خصائص طبقة الصورة';
     });
   }
@@ -673,17 +680,17 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
                 selected: {shape},
                 onSelectionChanged: (v) => setDialogState(() => shape = v.first),
               ),
-              Text('الموقع الأفقي \${(x * 100).round()}%'),
+              Text('الموقع الأفقي ${(x * 100).round()}%'),
               Slider(value: x, min: 0, max: 0.88, onChanged: (v) => setDialogState(() => x = v)),
-              Text('الموقع الرأسي \${(y * 100).round()}%'),
+              Text('الموقع الرأسي ${(y * 100).round()}%'),
               Slider(value: y, min: 0, max: 0.94, onChanged: (v) => setDialogState(() => y = v)),
-              Text('العرض \${(width * 100).round()}%'),
+              Text('العرض ${(width * 100).round()}%'),
               Slider(value: width, min: 0.08, max: 0.9, onChanged: (v) => setDialogState(() => width = v)),
-              Text('الارتفاع \${(height * 100).round()}%'),
+              Text('الارتفاع ${(height * 100).round()}%'),
               Slider(value: height, min: 0.04, max: 0.8, onChanged: (v) => setDialogState(() => height = v)),
-              Text('سُمك الحد \${strokeWidth.round()}'),
+              Text('سُمك الحد ${strokeWidth.round()}'),
               Slider(value: strokeWidth, min: 0, max: 24, onChanged: (v) => setDialogState(() => strokeWidth = v)),
-              Text('الدوران \${(rotation * 180 / 3.14159).round()}°'),
+              Text('الدوران ${(rotation * 180 / 3.14159).round()}°'),
               Slider(value: rotation, min: -3.14159, max: 3.14159, onChanged: (v) => setDialogState(() => rotation = v)),
               const Align(alignment: Alignment.centerRight, child: Text('لون الشكل')),
               Wrap(spacing: 8, children: [for (final color in <String>['#669B70FF', '#66FFD166', '#66FF6B6B', '#66000000', '#66FFFFFF']) GestureDetector(onTap: () => setDialogState(() => fill = color), child: Container(width: 30, height: 30, decoration: BoxDecoration(color: Color(int.parse(color.substring(1), radix: 16)), shape: BoxShape.circle, border: Border.all(color: fill == color ? Colors.white : Colors.white24, width: 2))))]),
@@ -711,6 +718,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
       } else {
         _shapeLayers[index] = result;
       }
+      _selectedLayerKey = 'shape:${result.id}';
       _status = 'تم تحديث الأشكال الهندسية';
     });
   }
@@ -1275,6 +1283,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
                 _imageLayers = <ImageDesignLayer>[];
                 _layerOrder = <DesignLayerOrderEntry>[];
                 _shapeLayers = <ShapeDesignLayer>[];
+                _selectedLayerKey = null;
                 _status = 'قالب جديد: ' + preset.title;
               });
               _message('تم إنشاء القالب. افتح المحرر لتغيير النصوص وإضافة الصور.');
@@ -1382,6 +1391,109 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
         ),
       );
 
+  Widget _layerSelectionFrame({required String key, required Widget child, required VoidCallback onSelect, required ValueChanged<Offset> onResize}) {
+    final selected = _selectedLayerKey == key;
+    return Stack(clipBehavior: Clip.none, children: [
+      Positioned.fill(child: GestureDetector(onTap: onSelect, child: child)),
+      if (selected) ...[
+        Positioned.fill(child: IgnorePointer(child: DecoratedBox(decoration: BoxDecoration(border: Border.all(color: _purple, width: 2))))),
+        Positioned(right: -9, bottom: -9, child: GestureDetector(
+          onPanUpdate: (details) => onResize(details.delta),
+          child: Container(width: 20, height: 20, decoration: BoxDecoration(color: _purple, border: Border.all(color: Colors.white, width: 2), shape: BoxShape.circle)),
+        )),
+      ],
+    ]);
+  }
+
+  void _resizeLayer(DesignLayerKind kind, String id, double dx, double dy, Size canvasSize) {
+    if (canvasSize.width <= 0 || canvasSize.height <= 0) return;
+    setState(() {
+      if (kind == DesignLayerKind.image) {
+        _imageLayers = _imageLayers.map((layer) => layer.id == id ? layer.copyWith(width: (layer.width + dx / canvasSize.width).clamp(0.08, 1.0).toDouble(), height: (layer.height + dy / canvasSize.height).clamp(0.08, 1.0).toDouble()) : layer).toList();
+      } else if (kind == DesignLayerKind.shape) {
+        _shapeLayers = _shapeLayers.map((layer) => layer.id == id ? layer.copyWith(width: (layer.width + dx / canvasSize.width).clamp(0.08, 0.95).toDouble(), height: (layer.height + dy / canvasSize.height).clamp(0.04, 0.9).toDouble()) : layer).toList();
+      } else {
+        _textLayers = _textLayers.map((layer) => layer.id == id ? layer.copyWith(fontSize: (layer.fontSize + dy * 0.35).clamp(12.0, 180.0).toDouble()) : layer).toList();
+      }
+    });
+  }
+
+  T? _findLayer<T>(Iterable<T> layers, bool Function(T layer) matches) {
+    for (final layer in layers) {
+      if (matches(layer)) return layer;
+    }
+    return null;
+  }
+
+  void _duplicateSelectedLayer() {
+    final key = _selectedLayerKey;
+    if (key == null) return;
+    final id = DateTime.now().microsecondsSinceEpoch.toString();
+    setState(() {
+      if (key.startsWith('text:')) {
+        final source = _findLayer(_textLayers, (item) => item.id == key.substring(5));
+        if (source == null) return;
+        final copy = TextDesignLayer(id: id, text: source.text, x: (source.x + 0.03).clamp(0.0, 0.88).toDouble(), y: (source.y + 0.03).clamp(0.0, 0.94).toDouble(), fontSize: source.fontSize, color: source.color, bold: source.bold, alignment: source.alignment, rotation: source.rotation);
+        _textLayers = [..._textLayers, copy];
+        _layerOrder = [..._effectiveLayerOrder, DesignLayerOrderEntry(kind: DesignLayerKind.text, id: id)];
+        _selectedLayerKey = 'text:$id';
+      } else if (key.startsWith('image:')) {
+        final source = _findLayer(_imageLayers, (item) => item.id == key.substring(6));
+        if (source == null) return;
+        final copy = ImageDesignLayer(id: id, assetKey: 'asset_$id', assetBase64: source.assetBase64, x: (source.x + 0.03).clamp(0.0, 0.88).toDouble(), y: (source.y + 0.03).clamp(0.0, 0.94).toDouble(), width: source.width, height: source.height, rotation: source.rotation, mask: source.mask, frameColor: source.frameColor, frameWidth: source.frameWidth, opacity: source.opacity);
+        _imageLayers = [..._imageLayers, copy];
+        _layerOrder = [..._effectiveLayerOrder, DesignLayerOrderEntry(kind: DesignLayerKind.image, id: id)];
+        _selectedLayerKey = 'image:$id';
+      } else if (key.startsWith('shape:')) {
+        final source = _findLayer(_shapeLayers, (item) => item.id == key.substring(6));
+        if (source == null) return;
+        final copy = ShapeDesignLayer(id: id, shape: source.shape, x: (source.x + 0.03).clamp(0.0, 0.88).toDouble(), y: (source.y + 0.03).clamp(0.0, 0.94).toDouble(), width: source.width, height: source.height, fillColor: source.fillColor, strokeColor: source.strokeColor, strokeWidth: source.strokeWidth, rotation: source.rotation);
+        _shapeLayers = [..._shapeLayers, copy];
+        _layerOrder = [..._effectiveLayerOrder, DesignLayerOrderEntry(kind: DesignLayerKind.shape, id: id)];
+        _selectedLayerKey = 'shape:$id';
+      }
+    });
+  }
+
+  void _deleteSelectedLayer() {
+    final key = _selectedLayerKey;
+    if (key == null) return;
+    setState(() {
+      if (key.startsWith('text:')) _textLayers = _textLayers.where((item) => item.id != key.substring(5)).toList();
+      if (key.startsWith('image:')) _imageLayers = _imageLayers.where((item) => item.id != key.substring(6)).toList();
+      if (key.startsWith('shape:')) _shapeLayers = _shapeLayers.where((item) => item.id != key.substring(6)).toList();
+      _layerOrder = _effectiveLayerOrder.where((entry) => '${entry.kind.name}:${entry.id}' != key).toList();
+      _selectedLayerKey = null;
+    });
+  }
+
+  void _centerSelectedLayer() {
+    final key = _selectedLayerKey;
+    if (key == null) return;
+    setState(() {
+      if (key.startsWith('text:')) _textLayers = _textLayers.map((item) => item.id == key.substring(5) ? item.copyWith(x: 0.5, y: 0.5) : item).toList();
+      if (key.startsWith('image:')) _imageLayers = _imageLayers.map((item) => item.id == key.substring(6) ? item.copyWith(x: (1 - item.width) / 2, y: (1 - item.height) / 2) : item).toList();
+      if (key.startsWith('shape:')) _shapeLayers = _shapeLayers.map((item) => item.id == key.substring(6) ? item.copyWith(x: (1 - item.width) / 2, y: (1 - item.height) / 2) : item).toList();
+    });
+  }
+
+  Widget _selectedLayerToolbar() => Positioned(
+    right: 10, bottom: 10,
+    child: Material(
+      color: const Color(0xEE211D32),
+      borderRadius: BorderRadius.circular(14),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          IconButton(tooltip: 'توسيط', visualDensity: VisualDensity.compact, onPressed: _centerSelectedLayer, icon: const Icon(Icons.center_focus_strong, color: Colors.white, size: 19)),
+          IconButton(tooltip: 'نسخ الطبقة', visualDensity: VisualDensity.compact, onPressed: _duplicateSelectedLayer, icon: const Icon(Icons.copy_rounded, color: Colors.white, size: 19)),
+          IconButton(tooltip: 'حذف الطبقة', visualDensity: VisualDensity.compact, onPressed: _deleteSelectedLayer, icon: const Icon(Icons.delete_outline_rounded, color: Colors.redAccent, size: 19)),
+          IconButton(tooltip: 'إلغاء التحديد', visualDensity: VisualDensity.compact, onPressed: () => setState(() => _selectedLayerKey = null), icon: const Icon(Icons.close_rounded, color: Colors.white70, size: 19)),
+        ]),
+      ),
+    ),
+  );
+
   Widget _buildLayerPreview(
     DesignLayerOrderEntry entry,
     Size canvasSize,
@@ -1394,8 +1506,9 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
       if (selected == null) return const SizedBox.shrink();
       return Positioned(left: canvasOrigin.dx + selected.x * canvasSize.width, top: canvasOrigin.dy + selected.y * canvasSize.height,
         width: selected.width * canvasSize.width, height: selected.height * canvasSize.height,
-        child: GestureDetector(onPanUpdate: (details) => _moveShapeLayer(selected.id, details.delta.dx, details.delta.dy, canvasSize), onDoubleTap: () => _addShapeLayer(existing: selected),
-          child: Transform.rotate(angle: selected.rotation, child: CustomPaint(painter: _ShapeLayerPreviewPainter(shape: selected.shape, fill: Color(int.parse(selected.fillColor.substring(1), radix: 16)), stroke: Color(int.parse(selected.strokeColor.substring(1), radix: 16)), strokeWidth: selected.strokeWidth)))));
+        child: GestureDetector(onTap: () => setState(() => _selectedLayerKey = 'shape:${selected.id}'), onPanUpdate: (details) => _moveShapeLayer(selected.id, details.delta.dx, details.delta.dy, canvasSize), onDoubleTap: () => _addShapeLayer(existing: selected),
+          child: _layerSelectionFrame(key: 'shape:${selected.id}', onSelect: () => setState(() => _selectedLayerKey = 'shape:${selected.id}'), onResize: (delta) => _resizeLayer(DesignLayerKind.shape, selected.id, delta.dx, delta.dy, canvasSize),
+            child: Transform.rotate(angle: selected.rotation, child: CustomPaint(painter: _ShapeLayerPreviewPainter(shape: selected.shape, fill: Color(int.parse(selected.fillColor.substring(1), radix: 16)), stroke: Color(int.parse(selected.strokeColor.substring(1), radix: 16)), strokeWidth: selected.strokeWidth)))))));
     }
     if (entry.kind == DesignLayerKind.image) {
       ImageDesignLayer? layer;
@@ -1407,6 +1520,10 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
       }
       final selectedLayer = layer;
       if (selectedLayer == null) return const SizedBox.shrink();
+      final maskRadius = Radius.circular((selectedLayer.width * canvasSize.width).clamp(0.0, 9999.0) * 0.12);
+      final frameColor = Color(int.parse(selectedLayer.frameColor.substring(1), radix: 16));
+      Widget imagePreview = Image.memory(base64Decode(selectedLayer.assetBase64), fit: BoxFit.cover, width: double.infinity, height: double.infinity);
+      imagePreview = Opacity(opacity: selectedLayer.opacity.clamp(0.0, 1.0).toDouble(), child: selectedLayer.mask == 'circle' ? ClipOval(child: imagePreview) : selectedLayer.mask == 'rounded' ? ClipRRect(borderRadius: BorderRadius.all(maskRadius), child: imagePreview) : ClipRect(child: imagePreview));
       return Positioned(
         left: canvasOrigin.dx + selectedLayer.x * canvasSize.width,
         top: canvasOrigin.dy + selectedLayer.y * canvasSize.height,
@@ -1415,16 +1532,25 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
         child: GestureDetector(
           onPanUpdate: (details) => _moveImageLayer(
             selectedLayer.id, details.delta.dx, details.delta.dy, canvasSize),
-          child: DecoratedBox(
+          child: _layerSelectionFrame(
+            key: 'image:${selectedLayer.id}',
+            onSelect: () => setState(() => _selectedLayerKey = 'image:${selectedLayer.id}'),
+            onResize: (delta) => _resizeLayer(DesignLayerKind.image, selectedLayer.id, delta.dx, delta.dy, canvasSize),
+            child: DecoratedBox(
             decoration: BoxDecoration(
-              border: Border.all(color: _purple.withValues(alpha: 0.75)),
+              border: _selectedLayerKey == 'image:${selectedLayer.id}' ? Border.all(color: _purple, width: 2) : null,
             ),
             child: Transform.rotate(
               angle: selectedLayer.rotation,
-              child: Image.memory(
-                base64Decode(selectedLayer.assetBase64),
-                fit: BoxFit.contain,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  shape: selectedLayer.mask == 'circle' ? BoxShape.circle : BoxShape.rectangle,
+                  borderRadius: selectedLayer.mask == 'rounded' ? BorderRadius.all(maskRadius) : null,
+                  border: selectedLayer.frameWidth > 0 ? Border.all(color: frameColor, width: selectedLayer.frameWidth.clamp(0.0, 24.0)) : null,
+                ),
+                child: imagePreview,
               ),
+            ),
             ),
           ),
         ),
@@ -1444,26 +1570,31 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
       left: canvasOrigin.dx + selectedLayer.x * canvasSize.width,
       top: canvasOrigin.dy + selectedLayer.y * canvasSize.height,
       child: GestureDetector(
-        onPanUpdate: (details) => _moveTextLayer(
-          selectedLayer.id, details.delta.dx, details.delta.dy, canvasSize),
+        onTap: () => setState(() => _selectedLayerKey = 'text:${selectedLayer.id}'),
+        onPanUpdate: (details) => _moveTextLayer(selectedLayer.id, details.delta.dx, details.delta.dy, canvasSize),
         onDoubleTap: () => _addTextLayer(existing: selectedLayer),
         child: Transform.rotate(
           angle: selectedLayer.rotation,
-          child: Container(
-            constraints: BoxConstraints(maxWidth: canvasSize.width * 0.82),
-            padding: const EdgeInsets.all(5),
-            decoration: BoxDecoration(
-              border: Border.all(color: _purple.withValues(alpha: 0.65)),
-              color: Colors.black.withValues(alpha: 0.12),
-            ),
-            child: Text(
-              selectedLayer.text,
-              textDirection: TextDirection.rtl,
-              style: TextStyle(
-                color: Color(int.parse(selectedLayer.color.substring(1), radix: 16)),
-                fontSize: selectedLayer.fontSize.clamp(12, 38).toDouble(),
-                fontWeight: selectedLayer.bold ? FontWeight.bold : FontWeight.normal,
-                shadows: const [Shadow(color: Colors.black87, blurRadius: 5)],
+          child: _layerSelectionFrame(
+            key: 'text:${selectedLayer.id}',
+            onSelect: () => setState(() => _selectedLayerKey = 'text:${selectedLayer.id}'),
+            onResize: (delta) => _resizeLayer(DesignLayerKind.text, selectedLayer.id, delta.dx, delta.dy, canvasSize),
+            child: Container(
+              constraints: BoxConstraints(maxWidth: canvasSize.width * 0.82),
+              padding: const EdgeInsets.all(5),
+              decoration: BoxDecoration(
+                border: Border.all(color: _selectedLayerKey == 'text:${selectedLayer.id}' ? _purple : _purple.withValues(alpha: 0.65), width: _selectedLayerKey == 'text:${selectedLayer.id}' ? 2 : 1),
+                color: Colors.black.withValues(alpha: 0.12),
+              ),
+              child: Text(
+                selectedLayer.text,
+                textDirection: TextDirection.rtl,
+                style: TextStyle(
+                  color: Color(int.parse(selectedLayer.color.substring(1), radix: 16)),
+                  fontSize: selectedLayer.fontSize.clamp(12, 180).toDouble(),
+                  fontWeight: selectedLayer.bold ? FontWeight.bold : FontWeight.normal,
+                  shadows: const [Shadow(color: Colors.black87, blurRadius: 5)],
+                ),
               ),
             ),
           ),
@@ -1552,6 +1683,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
               ),
               for (final entry in _effectiveLayerOrder)
                 _buildLayerPreview(entry, canvasSize, canvasOrigin),
+              if (_selectedLayerKey != null) _selectedLayerToolbar(),
             ],
           );
         },

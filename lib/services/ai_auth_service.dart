@@ -93,8 +93,8 @@ class AiAuthService {
     final expiry = expiryText == null ? null : DateTime.tryParse(expiryText);
     if (accessToken != null &&
         accessToken.isNotEmpty &&
-        expiry != null &&
-        expiry.isAfter(DateTime.now().toUtc().add(const Duration(seconds: 60)))) {
+        (expiry == null ||
+            expiry.isAfter(DateTime.now().toUtc().add(const Duration(seconds: 60))))) {
       return accessToken;
     }
 

@@ -864,7 +864,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
     } else if (_hasAny(command, ['التباين', 'زود التباين', 'contrast'])) {
       operation = 'contrast';
       completedLabel = 'تم تحسين التباين';
-    } else if (_hasAny(command, ['التشبع', 'الألوان أقوى', 'زود الألوان', 'saturation'])) {
+    } else if (_hasAny(command, ['التشبع', 'تشبع الألوان', 'زود تشبع', 'الألوان أقوى', 'زود الألوان', 'saturation'])) {
       operation = 'saturation';
       completedLabel = 'تم تعزيز تشبع الألوان';
     } else if (_hasAny(command, ['أبيض وأسود', 'ابيض واسود', 'رمادي', 'grayscale', 'black and white'])) {
@@ -1061,7 +1061,13 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
 
   Future<Uint8List> _renderPreset(DesignPreset preset) async {
     const width = 1080.0;
-    final height = preset.title == 'قصة أو إعلان' ? 1920.0 : 1350.0;
+    final height = preset.title == 'قصة أو إعلان'
+        ? 1920.0
+        : preset.title == 'غلاف فيديو'
+            ? 608.0
+            : preset.title == 'بطاقة تهنئة'
+                ? 1080.0
+                : 1350.0;
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder, Rect.fromLTWH(0, 0, width, height));
     canvas.scale(1, height / 1350.0);

@@ -561,9 +561,15 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
   }
 
   Future<void> _editImageLayer(ImageDesignLayer layer) async {
+    double x = layer.x;
+    double y = layer.y;
     double width = layer.width;
     double height = layer.height;
     double rotation = layer.rotation;
+    double opacity = layer.opacity;
+    double frameWidth = layer.frameWidth;
+    String mask = layer.mask;
+    String frameColor = layer.frameColor;
     final updated = await showDialog<ImageDesignLayer>(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
@@ -573,6 +579,10 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
+                Text('الموقع الأفقي: ${(x * 100).round()}%'),
+                Slider(value: x.clamp(0.0, 0.88).toDouble(), min: 0, max: 0.88, onChanged: (v) => setDialogState(() => x = v)),
+                Text('الموقع الرأسي: ${(y * 100).round()}%'),
+                Slider(value: y.clamp(0.0, 0.94).toDouble(), min: 0, max: 0.94, onChanged: (v) => setDialogState(() => y = v)),
                 Text('العرض: ${(width * 100).round()}%'),
                 Slider(
                   value: width.clamp(0.08, 1.0).toDouble(),
@@ -587,6 +597,13 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
                   max: 1,
                   onChanged: (value) => setDialogState(() => height = value),
                 ),
+                Text('شكل الصورة'),
+                SegmentedButton<String>(segments: const [ButtonSegment(value: 'rectangle', label: Text('مربع')), ButtonSegment(value: 'rounded', label: Text('مستدير')), ButtonSegment(value: 'circle', label: Text('دائري'))], selected: {mask}, onSelectionChanged: (values) => setDialogState(() => mask = values.first)),
+                Text('شفافية: ${(opacity * 100).round()}%'),
+                Slider(value: opacity.clamp(0.0, 1.0).toDouble(), min: 0, max: 1, onChanged: (v) => setDialogState(() => opacity = v)),
+                Text('سُمك الإطار: ${frameWidth.round()} px'),
+                Slider(value: frameWidth.clamp(0.0, 24.0).toDouble(), min: 0, max: 24, onChanged: (v) => setDialogState(() => frameWidth = v)),
+                Wrap(spacing: 8, children: [for (final color in <String>['#FFFFFFFF', '#FFFFD166', '#FF9B70FF', '#FF111111']) GestureDetector(onTap: () => setDialogState(() => frameColor = color), child: Container(width: 28, height: 28, decoration: BoxDecoration(color: Color(int.parse(color.substring(1), radix: 16)), shape: BoxShape.circle, border: Border.all(color: frameColor == color ? Colors.white : Colors.white24, width: 2))))]),
                 Text('الدوران: ${(rotation * 180 / 3.141592653589793).round()}°'),
                 Slider(
                   value: rotation.clamp(-3.141592653589793, 3.141592653589793).toDouble(),
@@ -605,7 +622,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
             FilledButton(
               onPressed: () => Navigator.pop(
                 dialogContext,
-                layer.copyWith(width: width, height: height, rotation: rotation),
+                layer.copyWith(x: x, y: y, width: width, height: height, rotation: rotation, opacity: opacity, mask: mask, frameWidth: frameWidth, frameColor: frameColor),
               ),
               child: const Text('تطبيق'),
             ),
@@ -619,6 +636,84 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
           .map((item) => item.id == updated.id ? updated : item)
           .toList();
       _status = 'تم تحديث خصائص طبقة الصورة';
+    });
+  }
+
+  Future<void> _addShapeLayer({ShapeDesignLayer? existing}) async {
+    String shape = existing?.shape ?? 'rectangle';
+    String fill = existing?.fillColor ?? '#669B70FF';
+    String stroke = existing?.strokeColor ?? '#FFFFFFFF';
+    double x = existing?.x ?? 0.12;
+    double y = existing?.y ?? 0.18;
+    double width = existing?.width ?? 0.48;
+    double height = existing?.height ?? 0.24;
+    double strokeWidth = existing?.strokeWidth ?? 0;
+    double rotation = existing?.rotation ?? 0;
+    final result = await showDialog<ShapeDesignLayer>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: Text(existing == null ? 'إضافة شكل هندسي' : 'تعديل الشكل'),
+          content: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              SegmentedButton<String>(
+                segments: const [
+                  ButtonSegment(value: 'rectangle', label: Text('مستطيل')),
+                  ButtonSegment(value: 'rounded', label: Text('مستدير')),
+                  ButtonSegment(value: 'circle', label: Text('دائرة')),
+                  ButtonSegment(value: 'line', label: Text('خط')),
+                ],
+                selected: {shape},
+                onSelectionChanged: (v) => setDialogState(() => shape = v.first),
+              ),
+              Text('الموقع الأفقي \${(x * 100).round()}%'),
+              Slider(value: x, min: 0, max: 0.88, onChanged: (v) => setDialogState(() => x = v)),
+              Text('الموقع الرأسي \${(y * 100).round()}%'),
+              Slider(value: y, min: 0, max: 0.94, onChanged: (v) => setDialogState(() => y = v)),
+              Text('العرض \${(width * 100).round()}%'),
+              Slider(value: width, min: 0.08, max: 0.9, onChanged: (v) => setDialogState(() => width = v)),
+              Text('الارتفاع \${(height * 100).round()}%'),
+              Slider(value: height, min: 0.04, max: 0.8, onChanged: (v) => setDialogState(() => height = v)),
+              Text('سُمك الحد \${strokeWidth.round()}'),
+              Slider(value: strokeWidth, min: 0, max: 24, onChanged: (v) => setDialogState(() => strokeWidth = v)),
+              Text('الدوران \${(rotation * 180 / 3.14159).round()}°'),
+              Slider(value: rotation, min: -3.14159, max: 3.14159, onChanged: (v) => setDialogState(() => rotation = v)),
+              const Align(alignment: Alignment.centerRight, child: Text('لون الشكل')),
+              Wrap(spacing: 8, children: [for (final color in <String>['#669B70FF', '#66FFD166', '#66FF6B6B', '#66000000', '#66FFFFFF']) GestureDetector(onTap: () => setDialogState(() => fill = color), child: Container(width: 30, height: 30, decoration: BoxDecoration(color: Color(int.parse(color.substring(1), radix: 16)), shape: BoxShape.circle, border: Border.all(color: fill == color ? Colors.white : Colors.white24, width: 2))))]),
+              const Align(alignment: Alignment.centerRight, child: Text('لون الحد')),
+              Wrap(spacing: 8, children: [for (final color in <String>['#FFFFFFFF', '#FFFFD166', '#FF9B70FF', '#FF111111']) GestureDetector(onTap: () => setDialogState(() => stroke = color), child: Container(width: 28, height: 28, decoration: BoxDecoration(color: Color(int.parse(color.substring(1), radix: 16)), shape: BoxShape.circle, border: Border.all(color: stroke == color ? _purple : Colors.white24, width: 2))))]),
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('إلغاء')),
+            FilledButton(onPressed: () => Navigator.pop(dialogContext, ShapeDesignLayer(
+              id: existing?.id ?? DateTime.now().microsecondsSinceEpoch.toString(),
+              shape: shape, x: x, y: y, width: width, height: height,
+              fillColor: fill, strokeColor: stroke, strokeWidth: strokeWidth, rotation: rotation,
+            )), child: const Text('حفظ الشكل')),
+          ],
+        ),
+      ),
+    );
+    if (result == null || !mounted) return;
+    setState(() {
+      final index = _shapeLayers.indexWhere((item) => item.id == result.id);
+      if (index < 0) {
+        _shapeLayers = [..._shapeLayers, result];
+        _layerOrder = [..._effectiveLayerOrder, DesignLayerOrderEntry(kind: DesignLayerKind.shape, id: result.id)];
+      } else {
+        _shapeLayers[index] = result;
+      }
+      _status = 'تم تحديث الأشكال الهندسية';
+    });
+  }
+
+  void _moveShapeLayer(String id, double dx, double dy, Size canvasSize) {
+    if (canvasSize.width <= 0 || canvasSize.height <= 0) return;
+    setState(() {
+      _shapeLayers = _shapeLayers.map((layer) => layer.id == id
+        ? layer.copyWith(x: (layer.x + dx / canvasSize.width).clamp(0.0, 0.88).toDouble(), y: (layer.y + dy / canvasSize.height).clamp(0.0, 0.94).toDouble())
+        : layer).toList();
     });
   }
 
@@ -675,7 +770,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
                 ],
               ),
               const SizedBox(height: 12),
-              if (_textLayers.isEmpty && _imageLayers.isEmpty)
+              if (_textLayers.isEmpty && _imageLayers.isEmpty && _shapeLayers.isEmpty)
                 const Padding(
                   padding: EdgeInsets.all(20),
                   child: Text('لا توجد طبقات بعد. أضف نصًا أو صورة مستقلة إلى التصميم.'),
@@ -720,6 +815,17 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
                     ],
                   ),
                 )),
+              ..._shapeLayers.map((layer) => ListTile(
+                leading: const Icon(Icons.category_outlined),
+                title: Text('شكل: ${layer.shape}'),
+                subtitle: Text('الموقع ${(layer.x * 100).round()}% • العرض ${(layer.width * 100).round()}%'),
+                onTap: () { Navigator.pop(sheetContext); _addShapeLayer(existing: layer); },
+                trailing: Wrap(spacing: 0, children: [
+                  IconButton(tooltip: 'رفع الطبقة', icon: const Icon(Icons.arrow_upward_rounded), onPressed: () { _moveLayerOrder(DesignLayerKind.shape, layer.id, 1); Navigator.pop(sheetContext); _manageLayers(); }),
+                  IconButton(tooltip: 'خفض الطبقة', icon: const Icon(Icons.arrow_downward_rounded), onPressed: () { _moveLayerOrder(DesignLayerKind.shape, layer.id, -1); Navigator.pop(sheetContext); _manageLayers(); }),
+                  IconButton(icon: const Icon(Icons.delete_outline, color: Colors.redAccent), onPressed: () { setState(() => _shapeLayers = _shapeLayers.where((item) => item.id != layer.id).toList()); Navigator.pop(sheetContext); _manageLayers(); }),
+                ]),
+              )),
               ..._imageLayers.map((layer) => ListTile(
                 leading: const Icon(Icons.image_outlined),
                 title: const Text('طبقة صورة'),
@@ -1274,6 +1380,16 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
     Size canvasSize,
     Offset canvasOrigin,
   ) {
+    if (entry.kind == DesignLayerKind.shape) {
+      ShapeDesignLayer? layer;
+      for (final item in _shapeLayers) { if (item.id == entry.id) { layer = item; break; } }
+      final selected = layer;
+      if (selected == null) return const SizedBox.shrink();
+      return Positioned(left: canvasOrigin.dx + selected.x * canvasSize.width, top: canvasOrigin.dy + selected.y * canvasSize.height,
+        width: selected.width * canvasSize.width, height: selected.height * canvasSize.height,
+        child: GestureDetector(onPanUpdate: (details) => _moveShapeLayer(selected.id, details.delta.dx, details.delta.dy, canvasSize), onDoubleTap: () => _addShapeLayer(existing: selected),
+          child: Transform.rotate(angle: selected.rotation, child: CustomPaint(painter: _ShapeLayerPreviewPainter(shape: selected.shape, fill: Color(int.parse(selected.fillColor.substring(1), radix: 16)), stroke: Color(int.parse(selected.strokeColor.substring(1), radix: 16)), strokeWidth: selected.strokeWidth)))));
+    }
     if (entry.kind == DesignLayerKind.image) {
       ImageDesignLayer? layer;
       for (final item in _imageLayers) {
@@ -1565,6 +1681,10 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
                         title: 'إضافة نص',
                         subtitle: 'اكتب عنوانًا أو تعليقًا على التصميم',
                         onTap: _addTextLayer),
+                    _featureTile(icon: Icons.category_outlined,
+                        title: 'الأشكال الهندسية',
+                        subtitle: 'مستطيل، دائرة، خط وأشكال قابلة للتعديل',
+                        onTap: _addShapeLayer),
                     _featureTile(icon: Icons.add_photo_alternate_outlined,
                         title: 'تركيب الصور',
                         subtitle: 'أضف صورة فوق التصميم كطبقة مستقلة',
@@ -1624,6 +1744,36 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
           ]),
         ),
       );
+}
+
+
+class _ShapeLayerPreviewPainter extends CustomPainter {
+  const _ShapeLayerPreviewPainter({required this.shape, required this.fill, required this.stroke, required this.strokeWidth});
+  final String shape;
+  final Color fill;
+  final Color stroke;
+  final double strokeWidth;
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    final fillPaint = Paint()..color = fill;
+    final strokePaint = Paint()..color = stroke..style = PaintingStyle.stroke..strokeWidth = strokeWidth;
+    if (shape == 'circle') {
+      canvas.drawOval(rect, fillPaint);
+      if (strokeWidth > 0) canvas.drawOval(rect, strokePaint);
+    } else if (shape == 'line') {
+      canvas.drawLine(Offset(0, size.height / 2), Offset(size.width, size.height / 2), strokePaint..strokeWidth = strokeWidth.clamp(1.0, 80.0));
+    } else if (shape == 'rounded') {
+      final r = RRect.fromRectAndRadius(rect, Radius.circular(size.shortestSide * 0.12));
+      canvas.drawRRect(r, fillPaint);
+      if (strokeWidth > 0) canvas.drawRRect(r, strokePaint);
+    } else {
+      canvas.drawRect(rect, fillPaint);
+      if (strokeWidth > 0) canvas.drawRect(rect, strokePaint);
+    }
+  }
+  @override
+  bool shouldRepaint(covariant _ShapeLayerPreviewPainter old) => shape != old.shape || fill != old.fill || stroke != old.stroke || strokeWidth != old.strokeWidth;
 }
 
 class ProjectLibraryScreen extends StatefulWidget {

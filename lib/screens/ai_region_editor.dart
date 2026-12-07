@@ -1,0 +1,328 @@
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
+import 'package:image/image.dart' as img;
+
+class AiRegionEditResult {
+  const AiRegionEditResult({required this.prompt, required this.maskBytes});
+
+  final String prompt;
+  final Uint8List maskBytes;
+}
+
+/// Simple brush-based regional selection for AI inpainting.
+/// Fully transparent pixels in the exported PNG are the selected area.
+class AiRegionEditorScreen extends StatefulWidget {
+  const AiRegionEditorScreen({super.key, required this.imageBytes});
+
+  final Uint8List imageBytes;
+
+  @override
+  State<AiRegionEditorScreen> createState() => _AiRegionEditorScreenState();
+}
+
+class _AiRegionEditorScreenState extends State<AiRegionEditorScreen> {
+  static const _accent = Color(0xFF9B70FF);
+  final _promptController = TextEditingController();
+  final List<List<Offset>> _strokes = <List<Offset>>[];
+  double _brushSize = 28;
+  bool _creatingMask = false;
+
+  img.Image get _decoded {
+    final image = img.decodeImage(widget.imageBytes);
+    if (image == null) {
+      throw const FormatException('صيغة الصورة غير مدعومة');
+    }
+    return image;
+  }
+
+  @override
+  void dispose() {
+    _promptController.dispose();
+    super.dispose();
+  }
+
+  void _addPoint(Offset point, Size size, {required bool start}) {
+    if (size.width <= 0 || size.height <= 0) return;
+    final normalized = Offset(
+      (point.dx / size.width).clamp(0.0, 1.0),
+      (point.dy / size.height).clamp(0.0, 1.0),
+    );
+    setState(() {
+      if (start || _strokes.isEmpty) {
+        _strokes.add(<Offset>[normalized]);
+      } else {
+        _strokes.last.add(normalized);
+      }
+    });
+  }
+
+  Future<Uint8List> _createMask() async {
+    final source = _decoded;
+    final recorder = ui.PictureRecorder();
+    final canvas = ui.Canvas(
+      recorder,
+      ui.Rect.fromLTWH(0, 0, source.width.toDouble(), source.height.toDouble()),
+    );
+
+    // Opaque pixels are preserved; transparent brush strokes are edited.
+    canvas.drawRect(
+      ui.Rect.fromLTWH(0, 0, source.width.toDouble(), source.height.toDouble()),
+      ui.Paint()..color = const ui.Color(0xFFFFFFFF),
+    );
+
+    final erasePaint = ui.Paint()
+      ..blendMode = ui.BlendMode.clear
+      ..style = ui.PaintingStyle.stroke
+      ..strokeCap = ui.StrokeCap.round
+      ..strokeJoin = ui.StrokeJoin.round
+      ..strokeWidth = _brushSize * source.width / _previewWidth;
+
+    for (final stroke in _strokes) {
+      if (stroke.isEmpty) continue;
+      if (stroke.length == 1) {
+        canvas.drawCircle(
+          ui.Offset(stroke.first.dx * source.width, stroke.first.dy * source.height),
+          erasePaint.strokeWidth / 2,
+          ui.Paint()..blendMode = ui.BlendMode.clear,
+        );
+        continue;
+      }
+      final path = ui.Path()
+        ..moveTo(stroke.first.dx * source.width, stroke.first.dy * source.height);
+      for (final point in stroke.skip(1)) {
+        path.lineTo(point.dx * source.width, point.dy * source.height);
+      }
+      canvas.drawPath(path, erasePaint);
+    }
+
+    final picture = recorder.endRecording();
+    final maskImage = await picture.toImage(source.width, source.height);
+    final data = await maskImage.toByteData(format: ui.ImageByteFormat.png);
+    maskImage.dispose();
+    picture.dispose();
+    if (data == null) throw Exception('تعذر إنشاء تحديد الجزء');
+    return data.buffer.asUint8List();
+  }
+
+  double _previewWidth = 1;
+
+  Future<void> _finish() async {
+    final prompt = _promptController.text.trim();
+    if (_strokes.isEmpty || prompt.isEmpty || _creatingMask) return;
+    setState(() => _creatingMask = true);
+    try {
+      final mask = await _createMask();
+      if (!mounted) return;
+      Navigator.of(context).pop(
+        AiRegionEditResult(prompt: prompt, maskBytes: mask),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('تعذر تجهيز التحديد: $error')),
+      );
+    } finally {
+      if (mounted) setState(() => _creatingMask = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final dimensions = _decoded;
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('حدد الجزء المطلوب تعديله'),
+        actions: [
+          IconButton(
+            tooltip: 'تراجع عن آخر تحديد',
+            onPressed: _strokes.isEmpty || _creatingMask
+                ? null
+                : () => setState(() => _strokes.removeLast()),
+            icon: const Icon(Icons.undo_rounded),
+          ),
+          IconButton(
+            tooltip: 'مسح التحديد',
+            onPressed: _strokes.isEmpty || _creatingMask
+                ? null
+                : () => setState(_strokes.clear),
+            icon: const Icon(Icons.delete_outline_rounded),
+          ),
+        ],
+      ),
+      body: SafeArea(
+        child: Column(
+          children: [
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final scale = (constraints.maxWidth / dimensions.width)
+                        .clamp(0.0, constraints.maxHeight / dimensions.height)
+                        .toDouble();
+                    final displaySize = Size(
+                      dimensions.width * scale,
+                      dimensions.height * scale,
+                    );
+                    _previewWidth = displaySize.width;
+                    return Center(
+                      child: SizedBox.fromSize(
+                        size: displaySize,
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onPanStart: (details) => _addPoint(
+                            details.localPosition,
+                            displaySize,
+                            start: true,
+                          ),
+                          onPanUpdate: (details) => _addPoint(
+                            details.localPosition,
+                            displaySize,
+                            start: false,
+                          ),
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              Image.memory(widget.imageBytes, fit: BoxFit.fill),
+                              CustomPaint(
+                                painter: _RegionSelectionPainter(
+                                  strokes: _strokes,
+                                  brushSize: _brushSize,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+              decoration: const BoxDecoration(
+                color: Color(0xFF201D2B),
+                borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text(
+                    'لوّن بإصبعك الجزء الذي تريد تغييره',
+                    textDirection: TextDirection.rtl,
+                    style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  Row(
+                    children: [
+                      const Icon(Icons.brush_outlined, size: 18),
+                      Expanded(
+                        child: Slider(
+                          value: _brushSize,
+                          min: 8,
+                          max: 64,
+                          activeColor: _accent,
+                          onChanged: _creatingMask
+                              ? null
+                              : (value) => setState(() => _brushSize = value),
+                        ),
+                      ),
+                      Text('${_brushSize.round()}'),
+                    ],
+                  ),
+                  TextField(
+                    controller: _promptController,
+                    minLines: 1,
+                    maxLines: 2,
+                    textDirection: TextDirection.rtl,
+                    decoration: InputDecoration(
+                      hintText: 'مثال: استبدل الكرسي بنبات أخضر',
+                      filled: true,
+                      fillColor: const Color(0xFF17151F),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: BorderSide.none,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  FilledButton.icon(
+                    onPressed: _strokes.isEmpty ||
+                            _promptController.text.trim().isEmpty ||
+                            _creatingMask
+                        ? null
+                        : _finish,
+                    icon: _creatingMask
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.auto_awesome_rounded),
+                    label: Text(_creatingMask ? 'جاري تجهيز التحديد...' : 'نفّذ التعديل بالذكاء الاصطناعي'),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: _accent,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _RegionSelectionPainter extends CustomPainter {
+  const _RegionSelectionPainter({
+    required this.strokes,
+    required this.brushSize,
+  });
+
+  final List<List<Offset>> strokes;
+  final double brushSize;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = ui.Paint()
+      ..color = const ui.Color(0x889B70FF)
+      ..style = ui.PaintingStyle.stroke
+      ..strokeWidth = brushSize
+      ..strokeCap = ui.StrokeCap.round
+      ..strokeJoin = ui.StrokeJoin.round;
+    final outline = ui.Paint()
+      ..color = const ui.Color(0xFFFFD6FF)
+      ..style = ui.PaintingStyle.stroke
+      ..strokeWidth = 1.4
+      ..strokeCap = ui.StrokeCap.round
+      ..strokeJoin = ui.StrokeJoin.round;
+
+    for (final stroke in strokes) {
+      if (stroke.isEmpty) continue;
+      final points = stroke
+          .map((point) => ui.Offset(point.dx * size.width, point.dy * size.height))
+          .toList();
+      if (points.length == 1) {
+        canvas.drawCircle(points.first, brushSize / 2, paint);
+        canvas.drawCircle(points.first, brushSize / 2, outline);
+        continue;
+      }
+      final path = ui.Path()..moveTo(points.first.dx, points.first.dy);
+      for (final point in points.skip(1)) {
+        path.lineTo(point.dx, point.dy);
+      }
+      canvas.drawPath(path, paint);
+      canvas.drawPath(path, outline);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _RegionSelectionPainter oldDelegate) =>
+      oldDelegate.strokes != strokes || oldDelegate.brushSize != brushSize;
+}

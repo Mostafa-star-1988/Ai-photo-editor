@@ -242,6 +242,12 @@ class _AiRegionEditorScreenState extends State<AiRegionEditorScreen> {
                       Text('${_brushSize.round()}'),
                     ],
                   ),
+                  const Text(
+                    'عند الضغط على تنفيذ، سيتم إرسال الصورة والتحديد والوصف إلى خادم AI لمعالجتها.',
+                    textDirection: TextDirection.rtl,
+                    style: TextStyle(color: Colors.white54, fontSize: 11),
+                  ),
+                  const SizedBox(height: 8),
                   TextField(
                     controller: _promptController,
                     minLines: 1,

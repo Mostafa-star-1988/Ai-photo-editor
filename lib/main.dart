@@ -1269,9 +1269,18 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
         );
       }
       if (result.isEmpty) throw Exception('الخادم أعاد صورة فارغة');
+      if (result.length > 20 * 1024 * 1024) {
+        throw Exception('الصورة الناتجة أكبر من الحد المسموح به');
+      }
       final contentType = response.headers['content-type'] ?? '';
-      if (!contentType.startsWith('image/')) {
-        throw Exception('استجابة الخادم يجب أن تكون ملف صورة مباشرًا');
+      if (!contentType.toLowerCase().startsWith('image/png')) {
+        throw Exception('الخادم يجب أن يعيد صورة PNG مباشرة');
+      }
+      const pngSignature = <int>[137, 80, 78, 71, 13, 10, 26, 10];
+      if (result.length < pngSignature.length ||
+          !List<int>.generate(pngSignature.length, (index) => result[index])
+              .every((byte) => byte == pngSignature[byte])) {
+        throw Exception('الخادم أعاد ملفًا ليس صورة PNG صالحة');
       }
       // Undo should restore the exact flattened image sent to the AI service.
       final compositedResult = AiMaskCompositor.composite(

@@ -180,13 +180,15 @@ app.post(
 
       const form = new FormData();
       form.append("model", process.env.OPENAI_IMAGE_MODEL || "gpt-image-1.5");
-      form.append(
-        "prompt",
-        "Edit only the region marked as transparent in the supplied mask. " +
-        "Preserve the unmasked parts of the original image, including their composition, " +
-        "objects, people, colors, and lighting. Blend the edited region naturally into " +
-        "the original image. User request: " + prompt
-      );
+      const editingInstructions = [
+        "Understand and follow the user's natural-language request, whether it is written in Arabic or English.",
+        "Create a polished, photorealistic result with coherent perspective, natural textures, clean edges, and consistent lighting.",
+        "Preserve the person's recognizable identity and facial features unless a permitted artistic transformation is explicitly requested.",
+        "For outfit changes, replace only the requested garments and keep the result fully clothed and non-explicit.",
+        "Do not change anything outside the transparent editable area of the supplied mask; preserve all protected image content exactly.",
+        "Blend edited pixels naturally with the original image."
+      ].join(" ");
+      form.append("prompt", editingInstructions + " User request: " + prompt);
       form.append("size", "auto");
       form.append("quality", "medium");
       form.append("output_format", "png");

@@ -22,7 +22,7 @@ The Flutter app now includes a provider-neutral OIDC authorization-code + PKCE c
 
 - `AI_AUTH_ISSUER`: exact HTTPS issuer URL.
 - `AI_AUTH_CLIENT_ID`: native/public client ID registered with your identity provider; do not configure a client secret.
-- `AI_AUTH_REDIRECT_URI`: exact registered callback; default is `com.prayerazan.aiphotoeditor:/oauthredirect`.
+- `AI_AUTH_REDIRECT_URI`: exact registered callback; default is `com.mostafastar.aiphotoeditor:/oauthredirect`.
 - `AI_AUTH_AUDIENCE`: required API audience/identifier requested from the identity provider. It must exactly match backend `AUTH_AUDIENCE`.
 - `AI_AUTH_SCOPES`: optional comma-separated scopes; default is `openid,profile,email,offline_access`.
 
@@ -31,7 +31,7 @@ Register the exact redirect URI with the identity provider and enable authorizat
 ## Auth0 + Render setup
 
 1. An eligible adult account owner creates the Auth0 tenant, an API using RS256, and a Native application. Do not create or embed a client secret in the app.
-2. Register `com.prayerazan.aiphotoeditor:/oauthredirect` as an Allowed Callback URL.
+2. Register `com.mostafastar.aiphotoeditor:/oauthredirect` as an Allowed Callback URL.
 3. Use the Auth0 API Identifier for both `AI_AUTH_AUDIENCE` (Codemagic) and `AUTH_AUDIENCE` (Render). Use the exact issuer for `AI_AUTH_ISSUER` and `AUTH_ISSUER`; copy `jwks_uri` from the tenant's OIDC discovery document for `AUTH_JWKS_URL`.
 4. Create a Render Blueprint from the repository's root-level `render.yaml`. It creates the Docker web service and configures the `/health` check.
 5. Enter `OPENAI_API_KEY`, `AUTH_ISSUER`, `AUTH_AUDIENCE`, and `AUTH_JWKS_URL` as Render environment secrets. Never commit these values to GitHub or put them in the iOS app.

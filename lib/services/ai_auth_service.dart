@@ -12,7 +12,7 @@ class AiAuthService {
   static const String _clientId = String.fromEnvironment('AI_AUTH_CLIENT_ID');
   static const String _redirectUri = String.fromEnvironment(
     'AI_AUTH_REDIRECT_URI',
-    defaultValue: 'com.prayerazan.aiphotoeditor:/oauthredirect',
+    defaultValue: 'com.mostafastar.aiphotoeditor:/oauthredirect',
   );
   static const String _audience = String.fromEnvironment('AI_AUTH_AUDIENCE');
   static const String _scopesValue = String.fromEnvironment(

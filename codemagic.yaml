@@ -49,6 +49,31 @@ workflows:
           test "$PUBSPEC_BEFORE" = "$PUBSPEC_AFTER"
           test "$MAIN_BEFORE" = "$MAIN_AFTER"
 
+      - name: Validate production AI configuration
+        script: |
+          set -euo pipefail
+          : "${AI_BACKEND_URL:?Set AI_BACKEND_URL to the deployed HTTPS /image-edit endpoint in Codemagic}"
+          : "${AI_AUTH_ISSUER:?Set AI_AUTH_ISSUER to the OIDC issuer URL in Codemagic}"
+          : "${AI_AUTH_CLIENT_ID:?Set AI_AUTH_CLIENT_ID to the native/public OIDC client ID in Codemagic}"
+          python3 - <<'PY'
+          import os
+          from urllib.parse import urlparse
+
+          checks = {
+              "AI_BACKEND_URL": (os.environ["AI_BACKEND_URL"], "/image-edit"),
+              "AI_AUTH_ISSUER": (os.environ["AI_AUTH_ISSUER"], None),
+          }
+          for name, (value, suffix) in checks.items():
+              parsed = urlparse(value)
+              if parsed.scheme != "https" or not parsed.hostname or parsed.username or parsed.password or parsed.fragment:
+                  raise SystemExit(f"{name} must be a valid HTTPS URL without credentials or fragment")
+              if suffix and not parsed.path.rstrip("/").endswith(suffix):
+                  raise SystemExit(f"{name} must point to the /image-edit endpoint")
+          if not os.environ["AI_AUTH_CLIENT_ID"].strip():
+              raise SystemExit("AI_AUTH_CLIENT_ID cannot be empty")
+          print("Production AI client configuration is present.")
+          PY
+
       - name: Resolve packages
         script: |
           set -e

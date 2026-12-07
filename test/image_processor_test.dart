@@ -119,6 +119,29 @@ void main() {
     expect(restored[1].id, 'text-1');
   });
 
+  test('shape layers preserve editable geometry and style through JSON', () {
+    const shape = ShapeDesignLayer(id: 'shape-1', shape: 'circle', x: 0.12, y: 0.18, width: 0.4, height: 0.3, fillColor: '#669B70FF', strokeColor: '#FFFFFFFF', strokeWidth: 4, rotation: 0.5);
+    final restored = LayerComposer.decodeShapes(jsonDecode(LayerComposer.encodeShapes(<ShapeDesignLayer>[shape]))).single;
+    expect(restored.shape, 'circle');
+    expect(restored.width, 0.4);
+    expect(restored.strokeWidth, 4);
+    expect(restored.rotation, 0.5);
+  });
+
+  test('image masks, frame and opacity survive JSON round trip', () {
+    const image = ImageDesignLayer(id: 'masked', assetKey: 'asset', assetBase64: 'cG5n', x: 0.1, y: 0.2, width: 0.3, height: 0.4, mask: 'circle', frameColor: '#FFFFD166', frameWidth: 5, opacity: 0.6);
+    final restored = LayerComposer.decodeImages(<Object?>[jsonDecode(jsonEncode(image.toJson()))]).single;
+    expect(restored.mask, 'circle');
+    expect(restored.frameWidth, 5);
+    expect(restored.opacity, 0.6);
+  });
+
+  test('shape kind is preserved in layer order', () {
+    const entry = DesignLayerOrderEntry(kind: DesignLayerKind.shape, id: 'shape-1');
+    final restored = LayerComposer.decodeOrder(jsonDecode(jsonEncode(entry.toJson()))).single;
+    expect(restored.kind, DesignLayerKind.shape);
+  });
+
   test('text and image layer rotation survive JSON round trip', () {
     const text = TextDesignLayer(
       id: 't',

@@ -183,8 +183,11 @@ app.post(
       if (!["low", "medium", "high"].includes(imageQuality)) {
         return res.status(500).json({ error: "Image quality configuration is invalid." });
       }
-      form.append("model", process.env.OPENAI_IMAGE_MODEL || "gpt-image-1.5");
-      form.append("input_fidelity", "high");
+      const imageModel = process.env.OPENAI_IMAGE_MODEL || "gpt-image-1.5";
+      form.append("model", imageModel);
+      if (imageModel === "gpt-image-1.5") {
+        form.append("input_fidelity", "high");
+      }
       const editingInstructions = [
         "Understand the user's request in Arabic (including Egyptian colloquial Arabic), Modern Standard Arabic, or English.",
         "Interpret short prompts and single words as image-editing intents when reasonably clear: for example, 'غروب' means create a sunset atmosphere, 'سينمائي' means apply cinematic color and lighting, and 'بدلة' means change the visible outfit to a suitable formal suit.",

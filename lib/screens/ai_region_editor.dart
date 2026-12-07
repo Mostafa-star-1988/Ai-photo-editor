@@ -32,6 +32,7 @@ class _AiRegionEditorScreenState extends State<AiRegionEditorScreen> {
   double _previewWidth = 1;
   double _brushSize = 28;
   bool _selectMode = true;
+  bool _panMode = false;
   bool _creatingMask = false;
   final Set<int> _activePointers = <int>{};
   int? _drawingPointer;
@@ -174,6 +175,24 @@ class _AiRegionEditorScreenState extends State<AiRegionEditorScreen> {
     }
   }
 
+  Widget _promptChip(String prompt, IconData icon) => ActionChip(
+        avatar: Icon(icon, size: 16, color: _accent),
+        label: Text(prompt, style: const TextStyle(fontSize: 11)),
+        onPressed: _creatingMask
+            ? null
+            : () {
+                setState(() {
+                  _promptController.text = prompt;
+                  _promptController.selection = TextSelection.collapsed(
+                    offset: _promptController.text.length,
+                  );
+                });
+              },
+        backgroundColor: const Color(0xFF17151F),
+        side: BorderSide(color: _accent.withValues(alpha: 0.25)),
+        visualDensity: VisualDensity.compact,
+      );
+
   @override
   Widget build(BuildContext context) {
     final dimensions = _decoded;
@@ -181,6 +200,13 @@ class _AiRegionEditorScreenState extends State<AiRegionEditorScreen> {
       appBar: AppBar(
         title: const Text('حدد الجزء المطلوب تعديله'),
         actions: [
+          IconButton(
+            tooltip: _panMode ? 'العودة إلى وضع الرسم' : 'تحريك الصورة المكبرة',
+            onPressed: _creatingMask
+                ? null
+                : () => setState(() => _panMode = !_panMode),
+            icon: Icon(_panMode ? Icons.brush_rounded : Icons.pan_tool_alt_rounded),
+          ),
           IconButton(
             tooltip: 'تراجع عن آخر تحديد',
             onPressed: _strokes.isEmpty || _creatingMask
@@ -223,7 +249,7 @@ class _AiRegionEditorScreenState extends State<AiRegionEditorScreen> {
                       child: InteractiveViewer(
                         // Disable one-finger panning so raw pointer painting
                         // remains stable; pinch gestures still control zoom.
-                        panEnabled: false,
+                        panEnabled: _panMode,
                         scaleEnabled: true,
                         constrained: false,
                         minScale: 1,
@@ -235,6 +261,10 @@ class _AiRegionEditorScreenState extends State<AiRegionEditorScreen> {
                             behavior: HitTestBehavior.opaque,
                             onPointerDown: (event) {
                               _activePointers.add(event.pointer);
+                              if (_panMode) {
+                                _drawingPointer = null;
+                                return;
+                              }
                               if (_activePointers.length == 1) {
                                 _drawingPointer = event.pointer;
                                 _addPoint(event.localPosition, displaySize, start: true);
@@ -244,7 +274,7 @@ class _AiRegionEditorScreenState extends State<AiRegionEditorScreen> {
                               }
                             },
                             onPointerMove: (event) {
-                              if (_activePointers.length == 1 &&
+                              if (!_panMode && _activePointers.length == 1 &&
                                   _drawingPointer == event.pointer) {
                                 _addPoint(event.localPosition, displaySize, start: false);
                               }
@@ -301,6 +331,17 @@ class _AiRegionEditorScreenState extends State<AiRegionEditorScreen> {
                     style: TextStyle(fontWeight: FontWeight.w600),
                   ),
                   const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 7,
+                    runSpacing: 6,
+                    children: [
+                      _promptChip('إزالة العنصر المحدد', Icons.auto_fix_high_rounded),
+                      _promptChip('تغيير اللون', Icons.palette_outlined),
+                      _promptChip('استبدال الخلفية', Icons.wallpaper_outlined),
+                      _promptChip('إضافة تفاصيل واقعية', Icons.add_photo_alternate_outlined),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
                   SegmentedButton<bool>(
                     segments: const [
                       ButtonSegment(

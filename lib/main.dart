@@ -133,7 +133,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
   static const _surface = Color(0xFF201D2B);
   static const _aiBackendUrl = String.fromEnvironment(
     'AI_BACKEND_URL',
-    defaultValue: 'https://aiphotoeditor-xnipgr86.back4.app/image-edit',
+    defaultValue: 'https://ai-photo-editor-api.p27cjt27s5.workers.dev/image-edit',
   );
 
   final _picker = ImagePicker();

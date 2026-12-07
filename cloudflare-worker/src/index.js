@@ -68,7 +68,7 @@ const instructions = [
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    if (request.method === "GET" && url.pathname === "/health") {
+    if (request.method === "GET" && (url.pathname === "/" || url.pathname === "/health" || url.pathname === "/health/")) {
       const authReady = Boolean(env.AUTH_ISSUER && env.AUTH_AUDIENCE && env.AUTH_JWKS_URL);
       return json({ status: "ok", ai_enabled: authReady && Boolean(env.OPENAI_API_KEY) });
     }

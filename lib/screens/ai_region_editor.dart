@@ -131,7 +131,7 @@ class _AiRegionEditorScreenState extends State<AiRegionEditorScreen> {
     final data = await maskImage.toByteData(format: ui.ImageByteFormat.png);
     maskImage.dispose();
     picture.dispose();
-    if (data == null) throw Exception('تعذر إنشاء تحديد الجزء');
+    if (data == null) throw Exception('تعذر إنشاء قناع التحديد');
     return data.buffer.asUint8List();
   }
 
@@ -477,19 +477,22 @@ class _RegionSelectionPainter extends CustomPainter {
       final stroke = strokes[index];
       if (stroke.isEmpty) continue;
       final selectsPixels = strokeSelectModes[index];
+      // Parentheses are required around each cascade expression in the
+      // conditional operator; without them Dart parses the cascade outside
+      // the selected branch and fails compilation.
       final paint = selectsPixels
-          ? ui.Paint()
+          ? (ui.Paint()
             ..color = const ui.Color(0x889B70FF)
             ..style = ui.PaintingStyle.stroke
             ..strokeWidth = brushSize
             ..strokeCap = ui.StrokeCap.round
-            ..strokeJoin = ui.StrokeJoin.round
-          : ui.Paint()
+            ..strokeJoin = ui.StrokeJoin.round)
+          : (ui.Paint()
             ..color = const ui.Color(0x886B7280)
             ..style = ui.PaintingStyle.stroke
             ..strokeWidth = brushSize
             ..strokeCap = ui.StrokeCap.round
-            ..strokeJoin = ui.StrokeJoin.round;
+            ..strokeJoin = ui.StrokeJoin.round);
       final points = stroke
           .map((point) => ui.Offset(point.dx * size.width, point.dy * size.height))
           .toList();

@@ -28,6 +28,7 @@ class AiAuthService {
     final issuer = Uri.tryParse(_issuer);
     final redirect = Uri.tryParse(_redirectUri);
     return _clientId.isNotEmpty &&
+        _audience.trim().isNotEmpty &&
         issuer != null &&
         issuer.scheme == 'https' &&
         issuer.host.isNotEmpty &&
@@ -56,7 +57,7 @@ class AiAuthService {
     if (!isConfigured) {
       throw StateError(
         'OIDC is not configured. Set AI_AUTH_ISSUER, AI_AUTH_CLIENT_ID, '
-        'and AI_AUTH_REDIRECT_URI at build time.',
+        'AI_AUTH_AUDIENCE, and AI_AUTH_REDIRECT_URI at build time.',
       );
     }
 

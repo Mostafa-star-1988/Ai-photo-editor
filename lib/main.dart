@@ -131,7 +131,10 @@ class HomeEditorScreen extends StatefulWidget {
 class _HomeEditorScreenState extends State<HomeEditorScreen> {
   static const _purple = Color(0xFF9B70FF);
   static const _surface = Color(0xFF201D2B);
-  static const _aiBackendUrl = String.fromEnvironment('AI_BACKEND_URL');
+  static const _aiBackendUrl = String.fromEnvironment(
+    'AI_BACKEND_URL',
+    defaultValue: 'https://aiphotoeditor-xnipgr86.back4.app/image-edit',
+  );
 
   final _picker = ImagePicker();
   final _promptController = TextEditingController();

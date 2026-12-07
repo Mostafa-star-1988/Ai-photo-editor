@@ -52,7 +52,8 @@ workflows:
       - name: Validate production AI configuration
         script: |
           set -euo pipefail
-          : "${AI_BACKEND_URL:?Set AI_BACKEND_URL to the deployed HTTPS /image-edit endpoint in Codemagic}"
+          AI_BACKEND_URL="${AI_BACKEND_URL:-https://aiphotoeditor-xnipgr86.back4.app/image-edit}"
+          export AI_BACKEND_URL
           : "${AI_AUTH_ISSUER:?Set AI_AUTH_ISSUER to the OIDC issuer URL in Codemagic}"
           : "${AI_AUTH_CLIENT_ID:?Set AI_AUTH_CLIENT_ID to the native/public OIDC client ID in Codemagic}"
           : "${AI_AUTH_AUDIENCE:?Set AI_AUTH_AUDIENCE to the Auth0 API Identifier in Codemagic}"

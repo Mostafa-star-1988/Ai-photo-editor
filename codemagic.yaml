@@ -55,6 +55,7 @@ workflows:
           : "${AI_BACKEND_URL:?Set AI_BACKEND_URL to the deployed HTTPS /image-edit endpoint in Codemagic}"
           : "${AI_AUTH_ISSUER:?Set AI_AUTH_ISSUER to the OIDC issuer URL in Codemagic}"
           : "${AI_AUTH_CLIENT_ID:?Set AI_AUTH_CLIENT_ID to the native/public OIDC client ID in Codemagic}"
+          : "${AI_AUTH_AUDIENCE:?Set AI_AUTH_AUDIENCE to the Auth0 API Identifier in Codemagic}"
           python3 - <<'PY'
           import os
           from urllib.parse import urlparse
@@ -71,6 +72,8 @@ workflows:
                   raise SystemExit(f"{name} must point to the /image-edit endpoint")
           if not os.environ["AI_AUTH_CLIENT_ID"].strip():
               raise SystemExit("AI_AUTH_CLIENT_ID cannot be empty")
+          if not os.environ["AI_AUTH_AUDIENCE"].strip():
+              raise SystemExit("AI_AUTH_AUDIENCE cannot be empty")
           print("Production AI client configuration is present.")
           PY
 

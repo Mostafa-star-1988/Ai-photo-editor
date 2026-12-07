@@ -14,6 +14,7 @@ AI Studio is an iPhone-first photo editing and design app.
 - Tune brightness, contrast, and saturation with a live preview before applying changes.
 - Restore the imported image or design canvas and use undo/redo for recent edits.
 - Use the command box for local actions such as opening the editor, opening templates, importing an image, saving, and supported offline adjustments.
+- Use natural-language AI editing in Arabic or English for either a brush-selected region or the entire image; full-image mode uses a fully transparent mask while regional mode preserves unselected pixels.
 
 ## AI image-editing backend
 

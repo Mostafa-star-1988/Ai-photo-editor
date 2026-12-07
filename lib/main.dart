@@ -140,6 +140,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
   List<DesignLayerOrderEntry> _layerOrder = <DesignLayerOrderEntry>[];
   List<ShapeDesignLayer> _shapeLayers = <ShapeDesignLayer>[];
   String? _selectedLayerKey;
+  String? _selectedLayerKey;
   final List<Uint8List> _undoStack = <Uint8List>[];
   final List<Uint8List> _redoStack = <Uint8List>[];
   bool _busy = false;
@@ -530,6 +531,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
         _textLayers = [..._textLayers, result];
         _layerOrder = [..._effectiveLayerOrder, DesignLayerOrderEntry(kind: DesignLayerKind.text, id: result.id)];
       }
+      _selectedLayerKey = 'text:${result.id}';
       _status = 'تم تحديث طبقات التصميم';
     });
   }
@@ -564,6 +566,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
     setState(() {
       _imageLayers = [..._imageLayers, layer];
       _layerOrder = [..._effectiveLayerOrder, DesignLayerOrderEntry(kind: DesignLayerKind.image, id: layer.id)];
+      _selectedLayerKey = 'image:${layer.id}';
       _status = 'تمت إضافة طبقة صورة';
     });
   }
@@ -643,6 +646,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
       _imageLayers = _imageLayers
           .map((item) => item.id == updated.id ? updated : item)
           .toList();
+      _selectedLayerKey = 'image:${updated.id}';
       _status = 'تم تحديث خصائص طبقة الصورة';
     });
   }
@@ -712,6 +716,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
       } else {
         _shapeLayers[index] = result;
       }
+      _selectedLayerKey = 'shape:${result.id}';
       _status = 'تم تحديث الأشكال الهندسية';
     });
   }
@@ -1383,6 +1388,31 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
         ),
       );
 
+  Widget _layerSelectionFrame({required String key, required Widget child, required VoidCallback onSelect, required ValueChanged<Offset> onResize}) {
+    final selected = _selectedLayerKey == key;
+    return Stack(clipBehavior: Clip.none, children: [
+      Positioned.fill(child: GestureDetector(onTap: onSelect, child: child)),
+      if (selected) ...[
+        Positioned.fill(child: IgnorePointer(child: DecoratedBox(decoration: BoxDecoration(border: Border.all(color: _purple, width: 2))))),
+        Positioned(right: -9, bottom: -9, child: GestureDetector(
+          onPanUpdate: (details) => onResize(details.delta),
+          child: Container(width: 20, height: 20, decoration: BoxDecoration(color: _purple, border: Border.all(color: Colors.white, width: 2), shape: BoxShape.circle)),
+        )),
+      ],
+    ]);
+  }
+
+  void _resizeLayer(DesignLayerKind kind, String id, double dx, double dy, Size canvasSize) {
+    if (canvasSize.width <= 0 || canvasSize.height <= 0) return;
+    setState(() {
+      if (kind == DesignLayerKind.image) {
+        _imageLayers = _imageLayers.map((layer) => layer.id == id ? layer.copyWith(width: (layer.width + dx / canvasSize.width).clamp(0.08, 1.0).toDouble(), height: (layer.height + dy / canvasSize.height).clamp(0.08, 1.0).toDouble()) : layer).toList();
+      } else {
+        _shapeLayers = _shapeLayers.map((layer) => layer.id == id ? layer.copyWith(width: (layer.width + dx / canvasSize.width).clamp(0.08, 0.95).toDouble(), height: (layer.height + dy / canvasSize.height).clamp(0.04, 0.9).toDouble()) : layer).toList();
+      }
+    });
+  }
+
   Widget _buildLayerPreview(
     DesignLayerOrderEntry entry,
     Size canvasSize,
@@ -1396,7 +1426,8 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
       return Positioned(left: canvasOrigin.dx + selected.x * canvasSize.width, top: canvasOrigin.dy + selected.y * canvasSize.height,
         width: selected.width * canvasSize.width, height: selected.height * canvasSize.height,
         child: GestureDetector(onPanUpdate: (details) => _moveShapeLayer(selected.id, details.delta.dx, details.delta.dy, canvasSize), onDoubleTap: () => _addShapeLayer(existing: selected),
-          child: Transform.rotate(angle: selected.rotation, child: CustomPaint(painter: _ShapeLayerPreviewPainter(shape: selected.shape, fill: Color(int.parse(selected.fillColor.substring(1), radix: 16)), stroke: Color(int.parse(selected.strokeColor.substring(1), radix: 16)), strokeWidth: selected.strokeWidth)))));
+          child: _layerSelectionFrame(key: 'shape:${selected.id}', onSelect: () => setState(() => _selectedLayerKey = 'shape:${selected.id}'), onResize: (delta) => _resizeLayer(DesignLayerKind.shape, selected.id, delta.dx, delta.dy, canvasSize),
+            child: Transform.rotate(angle: selected.rotation, child: CustomPaint(painter: _ShapeLayerPreviewPainter(shape: selected.shape, fill: Color(int.parse(selected.fillColor.substring(1), radix: 16)), stroke: Color(int.parse(selected.strokeColor.substring(1), radix: 16)), strokeWidth: selected.strokeWidth)))))));
     }
     if (entry.kind == DesignLayerKind.image) {
       ImageDesignLayer? layer;
@@ -1420,7 +1451,11 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
         child: GestureDetector(
           onPanUpdate: (details) => _moveImageLayer(
             selectedLayer.id, details.delta.dx, details.delta.dy, canvasSize),
-          child: DecoratedBox(
+          child: _layerSelectionFrame(
+            key: 'image:${selectedLayer.id}',
+            onSelect: () => setState(() => _selectedLayerKey = 'image:${selectedLayer.id}'),
+            onResize: (delta) => _resizeLayer(DesignLayerKind.image, selectedLayer.id, delta.dx, delta.dy, canvasSize),
+            child: DecoratedBox(
             decoration: BoxDecoration(
               border: Border.all(color: _purple.withValues(alpha: 0.75)),
             ),
@@ -1434,6 +1469,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
                 ),
                 child: imagePreview,
               ),
+            ),
             ),
           ),
         ),
@@ -1453,6 +1489,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
       left: canvasOrigin.dx + selectedLayer.x * canvasSize.width,
       top: canvasOrigin.dy + selectedLayer.y * canvasSize.height,
       child: GestureDetector(
+        onTap: () => setState(() => _selectedLayerKey = 'text:${selectedLayer.id}'),
         onPanUpdate: (details) => _moveTextLayer(
           selectedLayer.id, details.delta.dx, details.delta.dy, canvasSize),
         onDoubleTap: () => _addTextLayer(existing: selectedLayer),

@@ -423,6 +423,8 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
   Future<void> _addTextLayer({TextDesignLayer? existing}) async {
     final textController = TextEditingController(text: existing?.text ?? 'اكتب نصك هنا');
     double fontSize = existing?.fontSize ?? 42;
+    double x = existing?.x ?? 0.08;
+    double y = existing?.y ?? 0.42;
     String colorHex = existing?.color ?? '#FFFFFFFF';
     double rotation = existing?.rotation ?? 0;
     final result = await showDialog<TextDesignLayer>(
@@ -442,6 +444,10 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
                   decoration: const InputDecoration(labelText: 'النص'),
                 ),
                 const SizedBox(height: 12),
+                Text('الموقع الأفقي: ${(x * 100).round()}%'),
+                Slider(value: x.clamp(0.0, 0.88).toDouble(), min: 0, max: 0.88, onChanged: (v) => setDialogState(() => x = v)),
+                Text('الموقع الرأسي: ${(y * 100).round()}%'),
+                Slider(value: y.clamp(0.0, 0.94).toDouble(), min: 0, max: 0.94, onChanged: (v) => setDialogState(() => y = v)),
                 Row(
                   children: [
                     const Text('حجم النص'),
@@ -498,8 +504,8 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
                   TextDesignLayer(
                     id: existing?.id ?? DateTime.now().microsecondsSinceEpoch.toString(),
                     text: value,
-                    x: existing?.x ?? 0.08,
-                    y: existing?.y ?? 0.42,
+                    x: x,
+                    y: y,
                     fontSize: fontSize,
                     color: colorHex,
                     bold: existing?.bold ?? true,

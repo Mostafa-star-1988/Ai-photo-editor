@@ -194,7 +194,9 @@ class _AiRegionEditorScreenState extends State<AiRegionEditorScreen> {
                               Image.memory(widget.imageBytes, fit: BoxFit.fill),
                               CustomPaint(
                                 painter: _RegionSelectionPainter(
-                                  strokes: _strokes,
+                                  strokes: _strokes
+                                      .map((stroke) => List<Offset>.of(stroke))
+                                      .toList(growable: false),
                                   brushSize: _brushSize,
                                 ),
                               ),

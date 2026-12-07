@@ -37,6 +37,16 @@ void main() {
     expect(decoded.height, 12);
   });
 
+  test('new offline transforms return valid images', () {
+    for (final operation in <String>['rotate180', 'rotate270', 'flipVertical', 'invert']) {
+      final output = ImageProcessor.process(
+        fixture(),
+        <String, Object?>{'operation': operation},
+      );
+      expect(img.decodeImage(output), isNotNull, reason: operation);
+    }
+  });
+
   test('unsupported operation is rejected', () {
     expect(
       () => ImageProcessor.process(

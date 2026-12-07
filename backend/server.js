@@ -121,7 +121,7 @@ const upload = multer({
     files: 2,
     fields: 1,
     fieldSize: 4 * 1024,
-    parts: 2
+    parts: 3
   },
   fileFilter: (_req, file, callback) => {
     const allowed = ["image/jpeg", "image/png", "image/webp"];
@@ -158,9 +158,8 @@ app.post(
         return res.status(415).json({ error: "Image content does not match its declared file type." });
       }
       if (!hasValidImageSignature(maskFile.buffer, "image/png") ||
-          maskFile.buffer.length >= 4 * 1024 * 1024 ||
-          maskFile.buffer[25] !== 6) {
-        return res.status(415).json({ error: "The selection mask must be an RGBA PNG smaller than 4 MB." });
+          maskFile.buffer.length >= 4 * 1024 * 1024) {
+        return res.status(415).json({ error: "The selection mask must be a PNG smaller than 4 MB." });
       }
 
       const [sourceMetadata, maskMetadata] = await Promise.all([
@@ -181,7 +180,7 @@ app.post(
       const form = new FormData();
       form.append("model", process.env.OPENAI_IMAGE_MODEL || "gpt-image-1.5");
       form.append("prompt", prompt);
-      form.append("size", "1024x1024");
+      form.append("size", "auto");
       form.append("quality", "medium");
       form.append("output_format", "png");
       form.append(

@@ -2,6 +2,7 @@ import express from "express";
 import multer from "multer";
 import helmet from "helmet";
 import rateLimit from "express-rate-limit";
+import sharp from "sharp";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 
 const app = express();
@@ -117,7 +118,7 @@ const upload = multer({
   storage: multer.memoryStorage(),
   limits: {
     fileSize: 10 * 1024 * 1024,
-    files: 1,
+    files: 2,
     fields: 1,
     fieldSize: 4 * 1024,
     parts: 2
@@ -138,7 +139,7 @@ app.post(
   requireHttps,
   imageEditLimiter,
   requireUserToken,
-  upload.single("image"),
+  upload.fields([{ name: "image", maxCount: 1 }, { name: "mask", maxCount: 1 }]),
   async (req, res) => {
     try {
       if (!process.env.OPENAI_API_KEY) {
@@ -148,11 +149,33 @@ app.post(
       if (!prompt || prompt.length > 2000) {
         return res.status(400).json({ error: "Prompt is required and must be at most 2000 characters." });
       }
-      if (!req.file) {
-        return res.status(400).json({ error: "An image file is required." });
+      const sourceFile = req.files?.image?.[0];
+      const maskFile = req.files?.mask?.[0];
+      if (!sourceFile || !maskFile) {
+        return res.status(400).json({ error: "Both an image and a selection mask are required." });
       }
-      if (!hasValidImageSignature(req.file.buffer, req.file.mimetype)) {
+      if (!hasValidImageSignature(sourceFile.buffer, sourceFile.mimetype)) {
         return res.status(415).json({ error: "Image content does not match its declared file type." });
+      }
+      if (!hasValidImageSignature(maskFile.buffer, "image/png") ||
+          maskFile.buffer.length >= 4 * 1024 * 1024 ||
+          maskFile.buffer[25] !== 6) {
+        return res.status(415).json({ error: "The selection mask must be an RGBA PNG smaller than 4 MB." });
+      }
+
+      const [sourceMetadata, maskMetadata] = await Promise.all([
+        sharp(sourceFile.buffer, { limitInputPixels: 16777216 }).metadata(),
+        sharp(maskFile.buffer, { limitInputPixels: 16777216 }).metadata()
+      ]);
+      if (!sourceMetadata.width || !sourceMetadata.height ||
+          !maskMetadata.width || !maskMetadata.height ||
+          sourceMetadata.width !== maskMetadata.width ||
+          sourceMetadata.height !== maskMetadata.height ||
+          sourceMetadata.width * sourceMetadata.height > 16777216 ||
+          !maskMetadata.hasAlpha) {
+        return res.status(400).json({
+          error: "The selection mask must have an alpha channel and exactly match the source image dimensions."
+        });
       }
 
       const form = new FormData();
@@ -163,8 +186,13 @@ app.post(
       form.append("output_format", "png");
       form.append(
         "image[]",
-        new Blob([req.file.buffer], { type: req.file.mimetype }),
+        new Blob([sourceFile.buffer], { type: sourceFile.mimetype }),
         "source-image"
+      );
+      form.append(
+        "mask",
+        new Blob([maskFile.buffer], { type: "image/png" }),
+        "selection-mask.png"
       );
 
       const upstream = await fetch("https://api.openai.com/v1/images/edits", {

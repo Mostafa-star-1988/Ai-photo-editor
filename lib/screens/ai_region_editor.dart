@@ -212,8 +212,10 @@ class _AiRegionEditorScreenState extends State<AiRegionEditorScreen> {
                     _previewWidth = displaySize.width;
                     return Center(
                       child: InteractiveViewer(
-                        // Two-finger pinch zooms the canvas; a one-finger drag
-                        // remains dedicated to painting the selection.
+                        // Disable one-finger panning so raw pointer painting
+                        // remains stable; pinch gestures still control zoom.
+                        panEnabled: false,
+                        scaleEnabled: true,
                         constrained: false,
                         minScale: 1,
                         maxScale: 5,

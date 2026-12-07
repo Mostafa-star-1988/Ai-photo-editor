@@ -11,6 +11,7 @@ import 'package:http_parser/http_parser.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:image/image.dart' as img;
 import 'package:pro_image_editor/pro_image_editor.dart';
+import 'services/ai_auth_service.dart';
 import 'services/project_storage.dart';
 import 'services/image_processor.dart';
 import 'services/design_layers.dart';
@@ -144,7 +145,49 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
   final List<Uint8List> _redoStack = <Uint8List>[];
   bool _busy = false;
   bool _saving = false;
+  bool _aiSignedIn = false;
   String _status = 'جاهز للإبداع';
+
+  @override
+  void initState() {
+    super.initState();
+    _restoreAiSignIn();
+  }
+
+  Future<void> _restoreAiSignIn() async {
+    if (!AiAuthService.instance.isConfigured) return;
+    try {
+      final token = await AiAuthService.instance.getAccessToken();
+      if (mounted) setState(() => _aiSignedIn = token != null);
+    } catch (_) {
+      if (mounted) setState(() => _aiSignedIn = false);
+    }
+  }
+
+  Future<void> _signInForAi() async {
+    if (!AiAuthService.instance.isConfigured) {
+      _message('تسجيل دخول AI غير مُعدّ بعد. يلزم إعداد مزود الهوية أولًا.');
+      return;
+    }
+    try {
+      final signedIn = await AiAuthService.instance.signIn();
+      if (!mounted) return;
+      if (signedIn) {
+        setState(() => _aiSignedIn = true);
+        _message('تم تسجيل الدخول لخدمة AI بنجاح');
+      }
+    } catch (error) {
+      if (mounted) _message('تعذر تسجيل الدخول: ' + error.toString());
+    }
+  }
+
+  Future<void> _signOutFromAi() async {
+    await AiAuthService.instance.signOut();
+    if (mounted) {
+      setState(() => _aiSignedIn = false);
+      _message('تم تسجيل الخروج من خدمة AI');
+    }
+  }
 
   @override
   void dispose() {
@@ -1166,7 +1209,16 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
         imageSubtype = 'webp';
         imageExtension = 'webp';
       }
+      final accessToken = await AiAuthService.instance.getAccessToken();
+      if (accessToken == null || accessToken.isEmpty) {
+        if (mounted) {
+          setState(() => _aiSignedIn = false);
+          _message('سجّل الدخول أولًا لاستخدام تعديل AI.');
+        }
+        return;
+      }
       final request = http.MultipartRequest('POST', endpoint)
+        ..headers['Authorization'] = 'Bearer $accessToken'
         ..fields['prompt'] = prompt
         ..files.add(
           http.MultipartFile.fromBytes(
@@ -1770,6 +1822,15 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
                 icon: const Icon(Icons.download_rounded),
               ),
             ],
+            IconButton(
+              tooltip: _aiSignedIn ? 'تسجيل الخروج من AI' : 'تسجيل الدخول لخدمة AI',
+              onPressed: _busy || _saving
+                  ? null
+                  : (_aiSignedIn ? _signOutFromAi : _signInForAi),
+              icon: Icon(_aiSignedIn
+                  ? Icons.verified_user_outlined
+                  : Icons.login_rounded),
+            ),
             IconButton(
               tooltip: 'مشاريعي',
               onPressed: _busy || _saving ? null : _openProjectLibrary,

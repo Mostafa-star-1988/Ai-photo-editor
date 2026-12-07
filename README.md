@@ -8,7 +8,9 @@ AI Studio is an iPhone-first photo editing and design app.
 - Open the manual editor powered by \`pro_image_editor\` for crop, drawing, text, stickers, and other supported editing tools.
 - Save the edited image to the iPhone photo library.
 - Generate starter canvases from built-in social post, story, and poster presets.
-- Run offline image commands: brighten, darken, contrast, saturation, grayscale, sepia, horizontal flip, and 90-degree rotation. CPU-heavy pixel processing runs through Flutter's background compute isolate to keep the UI responsive.
+- Run offline image commands: brighten, darken, contrast, saturation, grayscale, sepia, invert colors, horizontal/vertical flip, and 90/180/270-degree rotation. CPU-heavy pixel processing runs through Flutter's background compute isolate to keep the UI responsive.
+- Open a dedicated local filters sheet with one-tap effects, plus direct tools for crop/editing, text overlays, image compositing, and layer management.
+- Start from six built-in design formats: social post, story, poster, video cover, greeting card, and product ad. Preset canvases use their intended aspect ratios.
 - Tune brightness, contrast, and saturation with a live preview before applying changes.
 - Restore the imported image or design canvas and use undo/redo for recent edits.
 - Use the command box for local actions such as opening the editor, opening templates, importing an image, saving, and supported offline adjustments.

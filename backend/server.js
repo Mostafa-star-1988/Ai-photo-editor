@@ -2,8 +2,87 @@ import express from "express";
 import multer from "multer";
 import helmet from "helmet";
 import rateLimit from "express-rate-limit";
+import { createRemoteJWKSet, jwtVerify } from "jose";
 
 const app = express();
+app.disable("x-powered-by");
+app.use(helmet());
+
+function readPositiveInteger(name, fallback, maximum) {
+  const raw = process.env[name];
+  if (raw === undefined || raw === "") return fallback;
+  const value = Number(raw);
+  if (!Number.isInteger(value) || value < 1 || value > maximum) {
+    throw new Error(name + " must be an integer between 1 and " + maximum);
+  }
+  return value;
+}
+
+const trustProxyHops = process.env.TRUST_PROXY_HOPS === undefined
+  ? 0
+  : Number(process.env.TRUST_PROXY_HOPS);
+if (!Number.isInteger(trustProxyHops) || trustProxyHops < 0 || trustProxyHops > 5) {
+  throw new Error("TRUST_PROXY_HOPS must be an integer between 0 and 5");
+}
+if (trustProxyHops > 0) app.set("trust proxy", trustProxyHops);
+
+const authIssuer = process.env.AUTH_ISSUER || "";
+const authAudience = process.env.AUTH_AUDIENCE || "";
+const jwksUrl = process.env.AUTH_JWKS_URL || "";
+let remoteJwks = null;
+let authConfigurationError = "";
+
+if (authIssuer && authAudience && jwksUrl) {
+  try {
+    const parsedJwksUrl = new URL(jwksUrl);
+    if (parsedJwksUrl.protocol !== "https:" &&
+        !(process.env.NODE_ENV !== "production" && parsedJwksUrl.hostname === "localhost")) {
+      throw new Error("AUTH_JWKS_URL must use HTTPS");
+    }
+    remoteJwks = createRemoteJWKSet(parsedJwksUrl);
+  } catch (error) {
+    authConfigurationError = error instanceof Error ? error.message : "Invalid authentication configuration";
+  }
+}
+
+const aiAuthReady = Boolean(remoteJwks && authIssuer && authAudience) && !authConfigurationError;
+if (authConfigurationError) {
+  console.error("AI authentication configuration is invalid:", authConfigurationError);
+}
+
+function requireHttps(req, res, next) {
+  if (process.env.NODE_ENV === "production" && !req.secure) {
+    return res.status(400).json({ error: "HTTPS is required." });
+  }
+  return next();
+}
+
+async function requireUserToken(req, res, next) {
+  if (!aiAuthReady) {
+    return res.status(503).json({
+      error: "AI editing is disabled until OIDC authentication is configured."
+    });
+  }
+  const authorization = req.get("authorization") || "";
+  const match = authorization.match(/^Bearer ([A-Za-z0-9._~-]+)$/);
+  if (!match) {
+    return res.status(401).json({ error: "A valid sign-in token is required." });
+  }
+  try {
+    const verified = await jwtVerify(match[1], remoteJwks, {
+      issuer: authIssuer,
+      audience: authAudience,
+      algorithms: ["RS256", "ES256"]
+    });
+    if (!verified.payload.sub) {
+      return res.status(401).json({ error: "The sign-in token is invalid." });
+    }
+    req.authenticatedUserId = verified.payload.sub;
+    return next();
+  } catch {
+    return res.status(401).json({ error: "The sign-in token is invalid or expired." });
+  }
+}
 
 function hasValidImageSignature(buffer, mimeType) {
   if (!Buffer.isBuffer(buffer)) return false;
@@ -19,94 +98,128 @@ function hasValidImageSignature(buffer, mimeType) {
   return false;
 }
 
-app.disable("x-powered-by");
-app.use(helmet());
-app.use(rateLimit({
-  windowMs: 15 * 60 * 1000,
-  limit: 8,
-  standardHeaders: "draft-7",
+function hasPngSignature(buffer) {
+  return Buffer.isBuffer(buffer) && buffer.length >= 8 &&
+    buffer.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+}
+
+const rateWindowMs = readPositiveInteger("AI_RATE_WINDOW_MS", 15 * 60 * 1000, 24 * 60 * 60 * 1000);
+const rateLimitCount = readPositiveInteger("AI_RATE_LIMIT", 5, 100);
+const imageEditLimiter = rateLimit({
+  windowMs: rateWindowMs,
+  limit: rateLimitCount,
+  standardHeaders: "draft-8",
   legacyHeaders: false,
   message: { error: "Too many image-edit requests. Try again later." }
-}));
+});
 
 const upload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: 10 * 1024 * 1024, files: 1 },
+  limits: {
+    fileSize: 10 * 1024 * 1024,
+    files: 1,
+    fields: 1,
+    fieldSize: 4 * 1024,
+    parts: 2
+  },
   fileFilter: (_req, file, callback) => {
     const allowed = ["image/jpeg", "image/png", "image/webp"];
     callback(allowed.includes(file.mimetype) ? null : new Error("Unsupported image type"), allowed.includes(file.mimetype));
   }
 });
 
-app.get("/health", (_req, res) => res.json({ status: "ok" }));
+app.get("/health", (_req, res) => res.json({
+  status: "ok",
+  ai_enabled: aiAuthReady && Boolean(process.env.OPENAI_API_KEY)
+}));
 
-app.post("/image-edit", upload.single("image"), async (req, res) => {
-  try {
-    if (!process.env.OPENAI_API_KEY) {
-      return res.status(503).json({ error: "Image editing provider is not configured." });
-    }
-    const prompt = String(req.body.prompt || "").trim();
-    if (!prompt || prompt.length > 2000) {
-      return res.status(400).json({ error: "Prompt is required and must be at most 2000 characters." });
-    }
-    if (!req.file) {
-      return res.status(400).json({ error: "An image file is required." });
-    }
-    if (!hasValidImageSignature(req.file.buffer, req.file.mimetype)) {
-      return res.status(415).json({ error: "Image content does not match its declared file type." });
-    }
+app.post(
+  "/image-edit",
+  requireHttps,
+  imageEditLimiter,
+  requireUserToken,
+  upload.single("image"),
+  async (req, res) => {
+    try {
+      if (!process.env.OPENAI_API_KEY) {
+        return res.status(503).json({ error: "Image editing provider is not configured." });
+      }
+      const prompt = String(req.body.prompt || "").trim();
+      if (!prompt || prompt.length > 2000) {
+        return res.status(400).json({ error: "Prompt is required and must be at most 2000 characters." });
+      }
+      if (!req.file) {
+        return res.status(400).json({ error: "An image file is required." });
+      }
+      if (!hasValidImageSignature(req.file.buffer, req.file.mimetype)) {
+        return res.status(415).json({ error: "Image content does not match its declared file type." });
+      }
 
-    const form = new FormData();
-    form.append("model", process.env.OPENAI_IMAGE_MODEL || "gpt-image-1.5");
-    form.append("prompt", prompt);
-    form.append("size", "1024x1024");
-    form.append("quality", "medium");
-    form.append("output_format", "png");
-    form.append(
-      "image[]",
-      new Blob([req.file.buffer], { type: req.file.mimetype }),
-      req.file.originalname || "source-image"
-    );
+      const form = new FormData();
+      form.append("model", process.env.OPENAI_IMAGE_MODEL || "gpt-image-1.5");
+      form.append("prompt", prompt);
+      form.append("size", "1024x1024");
+      form.append("quality", "medium");
+      form.append("output_format", "png");
+      form.append(
+        "image[]",
+        new Blob([req.file.buffer], { type: req.file.mimetype }),
+        "source-image"
+      );
 
-    const upstream = await fetch("https://api.openai.com/v1/images/edits", {
-      method: "POST",
-      headers: { Authorization: "Bearer " + process.env.OPENAI_API_KEY },
-      body: form,
-      signal: AbortSignal.timeout(110000)
-    });
-
-    const payload = await upstream.json().catch(() => ({}));
-    if (!upstream.ok) {
-      const detail = payload?.error?.message || "Image provider request failed.";
-      return res.status(upstream.status >= 500 ? 502 : upstream.status).json({
-        error: String(detail).slice(0, 400)
+      const upstream = await fetch("https://api.openai.com/v1/images/edits", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + process.env.OPENAI_API_KEY },
+        body: form,
+        signal: AbortSignal.timeout(110000)
       });
-    }
 
-    const encoded = payload?.data?.[0]?.b64_json;
-    if (typeof encoded !== "string" || encoded.length === 0) {
-      return res.status(502).json({ error: "Image provider returned no image data." });
+      if (!upstream.ok) {
+        // Do not forward provider response bodies, which may contain internal details.
+        return res.status(upstream.status === 429 ? 429 : 502).json({
+          error: "The image provider could not complete this request."
+        });
+      }
+
+      const payload = await upstream.json().catch(() => ({}));
+      const encoded = payload?.data?.[0]?.b64_json;
+      if (typeof encoded !== "string" || encoded.length === 0 || encoded.length > 28 * 1024 * 1024) {
+        return res.status(502).json({ error: "Image provider returned an invalid image." });
+      }
+      const image = Buffer.from(encoded, "base64");
+      if (!hasPngSignature(image) || image.length > 20 * 1024 * 1024) {
+        return res.status(502).json({ error: "Image provider returned an invalid image." });
+      }
+      res.set("Content-Type", "image/png");
+      res.set("Cache-Control", "no-store");
+      res.set("X-Content-Type-Options", "nosniff");
+      return res.status(200).send(image);
+    } catch (error) {
+      if (error?.name === "TimeoutError" || error?.name === "AbortError") {
+        return res.status(504).json({ error: "Image provider timed out. Please try again." });
+      }
+      console.error("Image edit request failed:", error instanceof Error ? error.name : "UnknownError");
+      return res.status(500).json({ error: "Image editing failed. Please try again later." });
     }
-    const image = Buffer.from(encoded, "base64");
-    if (image.length === 0 || image.length > 20 * 1024 * 1024) {
-      return res.status(502).json({ error: "Image provider returned an invalid image." });
-    }
-    res.set("Content-Type", "image/png");
-    res.set("Cache-Control", "no-store");
-    return res.status(200).send(image);
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "Unexpected server error";
-    console.error("Image edit request failed:", message);
-    return res.status(500).json({ error: "Image editing failed. Please try again later." });
   }
-});
+);
 
 app.use((error, _req, res, _next) => {
-  const status = error instanceof multer.MulterError ? 413 : 400;
-  res.status(status).json({ error: String(error.message || "Invalid request").slice(0, 300) });
+  const status = error instanceof multer.MulterError
+    ? 413
+    : error?.message === "Unsupported image type" ? 415 : 400;
+  res.status(status).json({
+    error: status === 413
+      ? "The uploaded image or request is too large."
+      : status === 415 ? "Only JPEG, PNG, and WebP images are supported."
+      : "Invalid image-edit request."
+  });
 });
 
 const port = Number(process.env.PORT || 8080);
 app.listen(port, "0.0.0.0", () => {
   console.log("AI Studio image backend listening on " + port);
+  if (!aiAuthReady) {
+    console.warn("AI editing is disabled: configure AUTH_JWKS_URL, AUTH_ISSUER, and AUTH_AUDIENCE.");
+  }
 });

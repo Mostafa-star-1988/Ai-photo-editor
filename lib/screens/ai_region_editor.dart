@@ -14,9 +14,10 @@ class AiRegionEditResult {
 /// Simple brush-based regional selection for AI inpainting.
 /// Fully transparent pixels in the exported PNG are the selected area.
 class AiRegionEditorScreen extends StatefulWidget {
-  const AiRegionEditorScreen({super.key, required this.imageBytes});
+  const AiRegionEditorScreen({super.key, required this.imageBytes, this.initialPrompt = ''});
 
   final Uint8List imageBytes;
+  final String initialPrompt;
 
   @override
   State<AiRegionEditorScreen> createState() => _AiRegionEditorScreenState();
@@ -26,8 +27,15 @@ class _AiRegionEditorScreenState extends State<AiRegionEditorScreen> {
   static const _accent = Color(0xFF9B70FF);
   final _promptController = TextEditingController();
   final List<List<Offset>> _strokes = <List<Offset>>[];
+  double _previewWidth = 1;
   double _brushSize = 28;
   bool _creatingMask = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _promptController.text = widget.initialPrompt;
+  }
 
   img.Image get _decoded {
     final image = img.decodeImage(widget.imageBytes);
@@ -105,8 +113,6 @@ class _AiRegionEditorScreenState extends State<AiRegionEditorScreen> {
     if (data == null) throw Exception('تعذر إنشاء تحديد الجزء');
     return data.buffer.asUint8List();
   }
-
-  double _previewWidth = 1;
 
   Future<void> _finish() async {
     final prompt = _promptController.text.trim();
@@ -239,6 +245,7 @@ class _AiRegionEditorScreenState extends State<AiRegionEditorScreen> {
                     minLines: 1,
                     maxLines: 2,
                     textDirection: TextDirection.rtl,
+                    onChanged: (_) => setState(() {}),
                     decoration: InputDecoration(
                       hintText: 'مثال: استبدل الكرسي بنبات أخضر',
                       filled: true,

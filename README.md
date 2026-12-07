@@ -29,7 +29,7 @@ Configure these public client values in Codemagic environment variables:
 
 Register the redirect URI with your OIDC provider and enable authorization-code flow with PKCE for a public mobile client. On the server, configure `OPENAI_API_KEY` in the hosting secret manager plus matching `AUTH_ISSUER`, `AUTH_AUDIENCE`, and `AUTH_JWKS_URL`. Never put provider credentials, client secrets, or static backend passwords in Flutter, Dart defines, GitHub, or the IPA.
 
-The app sends a multipart POST request containing the prompt, source image, and short-lived OIDC bearer access token. The backend returns PNG bytes. AI editing stays disabled until both client and server OIDC settings are correctly configured.
+The app sends a multipart POST request containing the prompt, flattened PNG source image, transparent PNG selection mask, and short-lived OIDC bearer access token. The client verifies the response is a valid PNG and composites it through the selection alpha channel, so fully unselected pixels are copied from the original image rather than trusted to the image model. The mask must match the source dimensions. AI editing stays disabled until the client endpoint, client OIDC settings, deployed server, and server OIDC/provider secrets are correctly configured.
 
 ## Validation and iOS build
 
@@ -37,4 +37,4 @@ The repository includes unit tests for the local image processor and a widget sm
 
 ## Remaining development
 
-The built-in presets are starter canvases, not a full Canva template library. The design canvas now supports independently editable text and image overlays, with their positions and content saved in project metadata and flattened for export or AI requests. The included Node backend provides a server-side image-edit endpoint; it still must be deployed with an eligible account owner's provider credentials and a public HTTPS URL before AI edits work in the iPhone app. The current layer system is a foundation, not yet a complete Canva-grade layer stack with arbitrary vector shapes, masks, blend modes, and shape layers, masks, blend modes, and advanced selection/transform handles.
+The built-in presets are starter canvases, not a full Canva template library. The design canvas now supports independently editable text and image overlays, with their positions and content saved in project metadata and flattened for export or AI requests. The included Node backend provides the authenticated server-side image-edit endpoint. It must still be deployed with an eligible account owner's provider credentials, matching OIDC configuration, shared rate limiting/quotas, and a public HTTPS URL before AI edits work end-to-end in the iPhone app. The current layer system is a foundation, not yet a complete Canva-grade layer stack with arbitrary vector shapes, masks, blend modes, and shape layers, masks, blend modes, and advanced selection/transform handles.

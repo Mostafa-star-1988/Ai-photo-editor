@@ -30,12 +30,18 @@ workflows:
           # Use an Apple-safe bundle identifier (no underscore).
           sed -i '' 's/com\.prayerazan\.ai_photo_editor/com.prayerazan.aiphotoeditor/g' ios/Runner.xcodeproj/project.pbxproj
           /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName AI Studio" ios/Runner/Info.plist || /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string AI Studio" ios/Runner/Info.plist
-          # Register the custom OAuth redirect scheme used by flutter_appauth.
+          # Register the scheme from the exact redirect URI used by the OIDC client.
+          AI_AUTH_REDIRECT_URI_VALUE="${AI_AUTH_REDIRECT_URI:-com.prayerazan.aiphotoeditor:/oauthredirect}"
+          AI_AUTH_REDIRECT_SCHEME_VALUE="${AI_AUTH_REDIRECT_URI_VALUE%%:*}"
+          if [[ ! "$AI_AUTH_REDIRECT_SCHEME_VALUE" =~ ^[A-Za-z][A-Za-z0-9+.-]*$ ]]; then
+            echo "AI_AUTH_REDIRECT_URI must contain a valid URI scheme"
+            exit 1
+          fi
           /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes array" ios/Runner/Info.plist || true
           /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:0 dict" ios/Runner/Info.plist || true
           /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:0:CFBundleTypeRole string Editor" ios/Runner/Info.plist || true
           /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:0:CFBundleURLSchemes array" ios/Runner/Info.plist || true
-          /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:0:CFBundleURLSchemes:0 string com.prayerazan.aiphotoeditor" ios/Runner/Info.plist || true
+          /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:0:CFBundleURLSchemes:0 string $AI_AUTH_REDIRECT_SCHEME_VALUE" ios/Runner/Info.plist || true
           test -s ios/Runner.xcodeproj/project.pbxproj
           test -f ios/Runner/Info.plist
           PUBSPEC_AFTER="$(shasum -a 256 pubspec.yaml | awk '{print $1}')"

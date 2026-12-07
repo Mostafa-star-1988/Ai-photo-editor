@@ -19,6 +19,8 @@ dependencies:
   pro_image_editor: ^3.0.0
   http: ^1.2.2
   http_parser: ^4.1.2
+  flutter_appauth: ^9.0.1
+  flutter_secure_storage: ^10.3.4
   path_provider: ^2.1.5
   image: ^4.3.0
   gal: ^2.3.3

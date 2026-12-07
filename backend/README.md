@@ -17,13 +17,15 @@ The AI endpoint intentionally returns `503` until all three OIDC settings are va
 
 ## Client integration requirement
 
-The Flutter app currently sends the multipart image request without an OIDC access token. Therefore, AI editing will remain unavailable until a real sign-in flow is integrated and the client attaches its short-lived access token as:
+The Flutter app now includes a provider-neutral OIDC authorization-code + PKCE client using AppAuth. It stores access and refresh tokens in platform secure storage and attaches the access token as a bearer token to AI requests. Configure the following build-time values in Codemagic (these are public client configuration, not secrets):
 
-```http
-Authorization: Bearer <OIDC_ACCESS_TOKEN>
-```
+- `AI_AUTH_ISSUER`: exact HTTPS issuer URL.
+- `AI_AUTH_CLIENT_ID`: native/public client ID registered with your identity provider; do not configure a client secret.
+- `AI_AUTH_REDIRECT_URI`: exact registered callback; default is `com.prayerazan.aiphotoeditor:/oauthredirect`.
+- `AI_AUTH_AUDIENCE`: optional API audience requested from providers that support an `audience` parameter. It must match backend `AUTH_AUDIENCE`.
+- `AI_AUTH_SCOPES`: optional comma-separated scopes; default is `openid,profile,email,offline_access`.
 
-Do not work around this by putting a static API key, client secret, or shared backend password in Flutter, Dart defines, GitHub, or the IPA. Mobile applications are public clients and embedded secrets can be extracted. Choose an OIDC provider and configure its native/mobile authorization-code flow with PKCE before enabling the AI endpoint. The identity provider configuration and any paid provider account must be managed by an eligible account owner.
+Register the exact redirect URI with the identity provider and enable authorization-code flow with PKCE for a native/public client. The app uses the custom URL scheme in its generated iOS Info.plist. The backend must be configured with matching `AUTH_ISSUER`, `AUTH_AUDIENCE`, and `AUTH_JWKS_URL`. Never put a client secret, static backend password, or provider API key in Flutter, Dart defines, GitHub, or the IPA. The identity-provider tenant and any paid provider account must be managed by an eligible account owner.
 
 ## Request contract
 

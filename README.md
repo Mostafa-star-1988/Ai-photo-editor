@@ -17,19 +17,19 @@ AI Studio is an iPhone-first photo editing and design app.
 
 ## AI image-editing backend
 
-Arbitrary natural-language image generation/editing requires a trusted backend. The app does not embed a provider API key. Configure the backend URL at build time:
+Arbitrary natural-language image generation/editing requires a trusted backend. The app does not embed a provider API key or client secret. It includes OIDC authorization-code + PKCE sign-in and stores access/refresh tokens using platform secure storage.
 
-\`\`\`bash
-flutter build ios --release --no-codesign --dart-define=AI_BACKEND_URL=https://YOUR_BACKEND_HOST/image-edit
-\`\`\`
+Configure these public client values in Codemagic environment variables:
+- `AI_BACKEND_URL`: full HTTPS endpoint ending in `/image-edit`.
+- `AI_AUTH_ISSUER`: exact HTTPS OIDC issuer.
+- `AI_AUTH_CLIENT_ID`: native/public client ID (never a client secret).
+- `AI_AUTH_REDIRECT_URI`: exact registered callback; default `com.prayerazan.aiphotoeditor:/oauthredirect`.
+- `AI_AUTH_AUDIENCE`: optional API audience; must match backend `AUTH_AUDIENCE`.
+- `AI_AUTH_SCOPES`: optional comma-separated scopes; default `openid,profile,email,offline_access`.
 
-The app sends a multipart POST request containing:
-- \`prompt\`: the user's natural-language editing instruction.
-- \`image\`: the source image bytes.
+Register the redirect URI with your OIDC provider and enable authorization-code flow with PKCE for a public mobile client. On the server, configure `OPENAI_API_KEY` in the hosting secret manager plus matching `AUTH_ISSUER`, `AUTH_AUDIENCE`, and `AUTH_JWKS_URL`. Never put provider credentials, client secrets, or static backend passwords in Flutter, Dart defines, GitHub, or the IPA.
 
-A successful backend response must return the resulting image bytes directly with an image content type such as \`image/png\` or \`image/jpeg\`. Non-2xx responses are surfaced as errors.
-
-Keep provider credentials server-side. Validate uploads, enforce file-size limits, authenticate/rate-limit requests, and do not retain user images without consent. Do not point the production app at an untrusted test endpoint.
+The app sends a multipart POST request containing the prompt, source image, and short-lived OIDC bearer access token. The backend returns PNG bytes. AI editing stays disabled until both client and server OIDC settings are correctly configured.
 
 ## Validation and iOS build
 

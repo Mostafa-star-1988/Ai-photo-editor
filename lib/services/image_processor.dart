@@ -25,6 +25,10 @@ class ImageProcessor {
       'sepia' => img.sepia(oriented),
       'flip' => img.flipHorizontal(oriented),
       'rotate' => img.copyRotate(oriented, angle: 90),
+      'rotate180' => img.copyRotate(oriented, angle: 180),
+      'rotate270' => img.copyRotate(oriented, angle: 270),
+      'flipVertical' => img.flipVertical(oriented),
+      'invert' => img.invert(oriented),
       'adjust' => img.adjustColor(
           oriented,
           brightness: (options['brightness'] as num?)?.toDouble() ?? 1,

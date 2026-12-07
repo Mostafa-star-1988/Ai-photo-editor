@@ -15,6 +15,7 @@ import 'screens/ai_region_editor.dart';
 import 'services/ai_auth_service.dart';
 import 'services/project_storage.dart';
 import 'services/image_processor.dart';
+import 'services/ai_mask_compositor.dart';
 import 'services/design_layers.dart';
 
 void main() {
@@ -1273,8 +1274,13 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
         throw Exception('استجابة الخادم يجب أن تكون ملف صورة مباشرًا');
       }
       // Undo should restore the exact flattened image sent to the AI service.
+      final compositedResult = AiMaskCompositor.composite(
+        originalBytes: aiInputBytes,
+        generatedBytes: result,
+        maskBytes: maskBytes,
+      );
       _currentImageBytes = aiInputBytes;
-      _setEditedImage(result, 'اكتمل تعديل AI');
+      _setEditedImage(compositedResult, 'اكتمل تعديل AI');
       setState(() {
         _textLayers = <TextDesignLayer>[];
         _imageLayers = <ImageDesignLayer>[];

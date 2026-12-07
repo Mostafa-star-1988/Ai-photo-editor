@@ -139,6 +139,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
   List<ImageDesignLayer> _imageLayers = <ImageDesignLayer>[];
   List<DesignLayerOrderEntry> _layerOrder = <DesignLayerOrderEntry>[];
   List<ShapeDesignLayer> _shapeLayers = <ShapeDesignLayer>[];
+  String? _selectedLayerKey;
   final List<Uint8List> _undoStack = <Uint8List>[];
   final List<Uint8List> _redoStack = <Uint8List>[];
   bool _busy = false;
@@ -673,17 +674,17 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
                 selected: {shape},
                 onSelectionChanged: (v) => setDialogState(() => shape = v.first),
               ),
-              Text('الموقع الأفقي \${(x * 100).round()}%'),
+              Text('الموقع الأفقي ${(x * 100).round()}%'),
               Slider(value: x, min: 0, max: 0.88, onChanged: (v) => setDialogState(() => x = v)),
-              Text('الموقع الرأسي \${(y * 100).round()}%'),
+              Text('الموقع الرأسي ${(y * 100).round()}%'),
               Slider(value: y, min: 0, max: 0.94, onChanged: (v) => setDialogState(() => y = v)),
-              Text('العرض \${(width * 100).round()}%'),
+              Text('العرض ${(width * 100).round()}%'),
               Slider(value: width, min: 0.08, max: 0.9, onChanged: (v) => setDialogState(() => width = v)),
-              Text('الارتفاع \${(height * 100).round()}%'),
+              Text('الارتفاع ${(height * 100).round()}%'),
               Slider(value: height, min: 0.04, max: 0.8, onChanged: (v) => setDialogState(() => height = v)),
-              Text('سُمك الحد \${strokeWidth.round()}'),
+              Text('سُمك الحد ${strokeWidth.round()}'),
               Slider(value: strokeWidth, min: 0, max: 24, onChanged: (v) => setDialogState(() => strokeWidth = v)),
-              Text('الدوران \${(rotation * 180 / 3.14159).round()}°'),
+              Text('الدوران ${(rotation * 180 / 3.14159).round()}°'),
               Slider(value: rotation, min: -3.14159, max: 3.14159, onChanged: (v) => setDialogState(() => rotation = v)),
               const Align(alignment: Alignment.centerRight, child: Text('لون الشكل')),
               Wrap(spacing: 8, children: [for (final color in <String>['#669B70FF', '#66FFD166', '#66FF6B6B', '#66000000', '#66FFFFFF']) GestureDetector(onTap: () => setDialogState(() => fill = color), child: Container(width: 30, height: 30, decoration: BoxDecoration(color: Color(int.parse(color.substring(1), radix: 16)), shape: BoxShape.circle, border: Border.all(color: fill == color ? Colors.white : Colors.white24, width: 2))))]),
@@ -1407,6 +1408,10 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
       }
       final selectedLayer = layer;
       if (selectedLayer == null) return const SizedBox.shrink();
+      final maskRadius = Radius.circular((selectedLayer.width * canvasSize.width).clamp(0.0, 9999.0) * 0.12);
+      final frameColor = Color(int.parse(selectedLayer.frameColor.substring(1), radix: 16));
+      Widget imagePreview = Image.memory(base64Decode(selectedLayer.assetBase64), fit: BoxFit.cover, width: double.infinity, height: double.infinity);
+      imagePreview = Opacity(opacity: selectedLayer.opacity.clamp(0.0, 1.0).toDouble(), child: selectedLayer.mask == 'circle' ? ClipOval(child: imagePreview) : selectedLayer.mask == 'rounded' ? ClipRRect(borderRadius: BorderRadius.all(maskRadius), child: imagePreview) : ClipRect(child: imagePreview));
       return Positioned(
         left: canvasOrigin.dx + selectedLayer.x * canvasSize.width,
         top: canvasOrigin.dy + selectedLayer.y * canvasSize.height,
@@ -1421,9 +1426,13 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
             ),
             child: Transform.rotate(
               angle: selectedLayer.rotation,
-              child: Image.memory(
-                base64Decode(selectedLayer.assetBase64),
-                fit: BoxFit.contain,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  shape: selectedLayer.mask == 'circle' ? BoxShape.circle : BoxShape.rectangle,
+                  borderRadius: selectedLayer.mask == 'rounded' ? BorderRadius.all(maskRadius) : null,
+                  border: selectedLayer.frameWidth > 0 ? Border.all(color: frameColor, width: selectedLayer.frameWidth.clamp(0.0, 24.0)) : null,
+                ),
+                child: imagePreview,
               ),
             ),
           ),

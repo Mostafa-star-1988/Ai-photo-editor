@@ -1232,9 +1232,10 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
       final result = await response.stream.toBytes();
       if (!mounted) return;
       if (response.statusCode == 401 || response.statusCode == 403) {
+        await AiAuthService.instance.signOut();
+        if (mounted) setState(() => _aiSignedIn = false);
         throw Exception(
-          'الخادم يتطلب تسجيل دخول آمن قبل استخدام AI. '
-          'لم يتم إرسال مفتاح مزود AI من التطبيق.',
+          'انتهت صلاحية تسجيل الدخول أو تم رفضه. سجّل الدخول مرة أخرى.',
         );
       }
       if (response.statusCode < 200 || response.statusCode >= 300) {

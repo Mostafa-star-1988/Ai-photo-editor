@@ -997,8 +997,25 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
       );
       return;
     }
+    final decodedForAi = img.decodeImage(_currentImageBytes!);
+    if (decodedForAi == null) {
+      _message('صيغة الصورة غير مدعومة');
+      return;
+    }
+    var normalizedForAi = img.bakeOrientation(decodedForAi);
+    if (normalizedForAi.width * normalizedForAi.height > 16000000 ||
+        normalizedForAi.width > 4096 ||
+        normalizedForAi.height > 4096) {
+      normalizedForAi = img.copyResize(
+        normalizedForAi,
+        width: normalizedForAi.width >= normalizedForAi.height ? 4096 : null,
+        height: normalizedForAi.height > normalizedForAi.width ? 4096 : null,
+        interpolation: img.Interpolation.average,
+      );
+    }
+    final normalizedBytes = Uint8List.fromList(img.encodePng(normalizedForAi));
     final composedImage = await LayerComposer.compose(
-      _currentImageBytes!,
+      normalizedBytes,
       _textLayers,
       imageLayers: _imageLayers,
       shapeLayers: _shapeLayers,
@@ -1006,33 +1023,16 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
     );
     final selection = await Navigator.of(context).push<AiRegionEditResult>(
       MaterialPageRoute<AiRegionEditResult>(
-        builder: (_) => AiRegionEditorScreen(imageBytes: composedImage),
+        builder: (_) => AiRegionEditorScreen(imageBytes: composedImage, initialPrompt: prompt),
       ),
     );
     if (selection == null || !mounted) return;
 
-    final allowUpload = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('إرسال الصورة لخدمة الذكاء الاصطناعي؟'),
-        content: const Text(
-          'سيتم إرسال الصورة الحالية والأمر المكتوب إلى خادم AI لمعالجتهما. '
-          'لا تتابع إذا كانت الصورة تحتوي على معلومات خاصة لا تريد مشاركتها.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('إلغاء'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('موافق وإرسال'),
-          ),
-        ],
-      ),
+    await _sendPromptToBackend(
+      selection.prompt,
+      maskBytes: selection.maskBytes,
+      sourceImageBytes: composedImage,
     );
-    if (allowUpload != true || !mounted) return;
-    await _sendPromptToBackend(prompt, maskBytes: selection.maskBytes);
   }
 
 
@@ -1167,8 +1167,8 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
     );
   }
 
-  Future<void> _sendPromptToBackend(String prompt, {required Uint8List maskBytes}) async {
-    final imageBytes = _currentImageBytes;
+  Future<void> _sendPromptToBackend(String prompt, {required Uint8List maskBytes, required Uint8List sourceImageBytes}) async {
+    final imageBytes = sourceImageBytes;
     if (imageBytes == null) return;
     final endpoint = Uri.tryParse(_aiBackendUrl);
     final isLoopback = endpoint != null &&
@@ -1202,13 +1202,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
       _status = 'جاري تنفيذ أمر الذكاء الاصطناعي...';
     });
     try {
-      final aiInputBytes = await LayerComposer.compose(
-        imageBytes,
-        _textLayers,
-        imageLayers: _imageLayers,
-        shapeLayers: _shapeLayers,
-        layerOrder: _effectiveLayerOrder,
-      );
+      final aiInputBytes = imageBytes;
       String imageSubtype = 'jpeg';
       String imageExtension = 'jpg';
       if (aiInputBytes.length >= 12 &&

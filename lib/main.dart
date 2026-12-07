@@ -11,6 +11,7 @@ import 'package:http_parser/http_parser.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:image/image.dart' as img;
 import 'package:pro_image_editor/pro_image_editor.dart';
+import 'screens/ai_region_editor.dart';
 import 'services/ai_auth_service.dart';
 import 'services/project_storage.dart';
 import 'services/image_processor.dart';
@@ -996,28 +997,49 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
       );
       return;
     }
-    final allowUpload = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('إرسال الصورة لخدمة الذكاء الاصطناعي؟'),
-        content: const Text(
-          'سيتم إرسال الصورة الحالية والأمر المكتوب إلى خادم AI لمعالجتهما. '
-          'لا تتابع إذا كانت الصورة تحتوي على معلومات خاصة لا تريد مشاركتها.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('إلغاء'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('موافق وإرسال'),
-          ),
-        ],
+    final currentToken = await AiAuthService.instance.getAccessToken();
+    if (currentToken == null) {
+      await _signInForAi();
+      if (!mounted || await AiAuthService.instance.getAccessToken() == null) {
+        return;
+      }
+    }
+    final decodedForAi = img.decodeImage(_currentImageBytes!);
+    if (decodedForAi == null) {
+      _message('صيغة الصورة غير مدعومة');
+      return;
+    }
+    var normalizedForAi = img.bakeOrientation(decodedForAi);
+    if (normalizedForAi.width * normalizedForAi.height > 16000000 ||
+        normalizedForAi.width > 4096 ||
+        normalizedForAi.height > 4096) {
+      normalizedForAi = img.copyResize(
+        normalizedForAi,
+        width: normalizedForAi.width >= normalizedForAi.height ? 4096 : null,
+        height: normalizedForAi.height > normalizedForAi.width ? 4096 : null,
+        interpolation: img.Interpolation.average,
+      );
+    }
+    final normalizedBytes = Uint8List.fromList(img.encodePng(normalizedForAi));
+    final composedImage = await LayerComposer.compose(
+      normalizedBytes,
+      _textLayers,
+      imageLayers: _imageLayers,
+      shapeLayers: _shapeLayers,
+      layerOrder: _effectiveLayerOrder,
+    );
+    final selection = await Navigator.of(context).push<AiRegionEditResult>(
+      MaterialPageRoute<AiRegionEditResult>(
+        builder: (_) => AiRegionEditorScreen(imageBytes: composedImage, initialPrompt: prompt),
       ),
     );
-    if (allowUpload != true || !mounted) return;
-    await _sendPromptToBackend(prompt);
+    if (selection == null || !mounted) return;
+
+    await _sendPromptToBackend(
+      selection.prompt,
+      maskBytes: selection.maskBytes,
+      sourceImageBytes: composedImage,
+    );
   }
 
 
@@ -1152,8 +1174,8 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
     );
   }
 
-  Future<void> _sendPromptToBackend(String prompt) async {
-    final imageBytes = _currentImageBytes;
+  Future<void> _sendPromptToBackend(String prompt, {required Uint8List maskBytes, required Uint8List sourceImageBytes}) async {
+    final imageBytes = sourceImageBytes;
     if (imageBytes == null) return;
     final endpoint = Uri.tryParse(_aiBackendUrl);
     final isLoopback = endpoint != null &&
@@ -1187,13 +1209,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
       _status = 'جاري تنفيذ أمر الذكاء الاصطناعي...';
     });
     try {
-      final aiInputBytes = await LayerComposer.compose(
-        imageBytes,
-        _textLayers,
-        imageLayers: _imageLayers,
-        shapeLayers: _shapeLayers,
-        layerOrder: _effectiveLayerOrder,
-      );
+      final aiInputBytes = imageBytes;
       String imageSubtype = 'jpeg';
       String imageExtension = 'jpg';
       if (aiInputBytes.length >= 12 &&
@@ -1220,14 +1236,20 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
       final request = http.MultipartRequest('POST', endpoint)
         ..headers['Authorization'] = 'Bearer $accessToken'
         ..fields['prompt'] = prompt
-        ..files.add(
+        ..files.addAll([
           http.MultipartFile.fromBytes(
             'image',
             aiInputBytes,
             filename: 'source-image.$imageExtension',
             contentType: MediaType('image', imageSubtype),
           ),
-        );
+          http.MultipartFile.fromBytes(
+            'mask',
+            maskBytes,
+            filename: 'selection-mask.png',
+            contentType: MediaType('image', 'png'),
+          ),
+        ]);
       final response = await request.send().timeout(const Duration(seconds: 120));
       final result = await response.stream.toBytes();
       if (!mounted) return;

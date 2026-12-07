@@ -56,7 +56,8 @@ class AiMaskCompositor {
         int mix(num source, num replacement) =>
             (source * (1.0 - editWeight) + replacement * editWeight)
                 .round()
-                .clamp(0, 255);
+                .clamp(0, 255)
+                .toInt();
 
         output.setPixelRgba(
           x,

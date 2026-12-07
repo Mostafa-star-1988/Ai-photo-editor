@@ -181,10 +181,13 @@ app.post(
       const form = new FormData();
       form.append("model", process.env.OPENAI_IMAGE_MODEL || "gpt-image-1.5");
       const editingInstructions = [
-        "Understand and follow the user's natural-language request, whether it is written in Arabic or English.",
+        "Understand the user's request in Arabic (including Egyptian colloquial Arabic), Modern Standard Arabic, or English.",
+        "Interpret short prompts and single words as image-editing intents when reasonably clear: for example, 'غروب' means create a sunset atmosphere, 'سينمائي' means apply cinematic color and lighting, and 'بدلة' means change the visible outfit to a suitable formal suit.",
+        "For a vague but actionable style word, apply a tasteful, coherent interpretation to the image instead of asking the user to write a technical prompt.",
+        "For a request that genuinely cannot be inferred from the image or text, make the smallest reasonable edit rather than inventing unrelated objects or changing the subject.",
         "Create a polished, photorealistic result with coherent perspective, natural textures, clean edges, and consistent lighting.",
-        "Preserve the person's recognizable identity and facial features unless a permitted artistic transformation is explicitly requested.",
-        "For outfit changes, replace only the requested garments and keep the result fully clothed and non-explicit.",
+        "Preserve the person's recognizable identity, facial features, pose, and body proportions unless a permitted artistic transformation is explicitly requested.",
+        "For outfit changes, replace the requested garments with realistic fully clothed fashion while preserving the person's identity and natural anatomy.",
         "Do not change anything outside the transparent editable area of the supplied mask; preserve all protected image content exactly.",
         "Blend edited pixels naturally with the original image."
       ].join(" ");

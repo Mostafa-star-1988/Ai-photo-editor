@@ -133,6 +133,22 @@ class _AiRegionEditorScreenState extends State<AiRegionEditorScreen> {
     setState(() => _creatingMask = true);
     try {
       final mask = await _createMask();
+      final decodedMask = img.decodePng(mask);
+      if (decodedMask == null) {
+        throw const FormatException('تعذر قراءة قناع التحديد');
+      }
+      var hasSelectedPixel = false;
+      for (var y = 0; y < decodedMask.height && !hasSelectedPixel; y++) {
+        for (var x = 0; x < decodedMask.width; x++) {
+          if (decodedMask.getPixel(x, y).a < 255) {
+            hasSelectedPixel = true;
+            break;
+          }
+        }
+      }
+      if (!hasSelectedPixel) {
+        throw Exception('التحديد فارغ. استخدم فرشاة التحديد أولًا.');
+      }
       if (!mounted) return;
       Navigator.of(context).pop(
         AiRegionEditResult(prompt: prompt, maskBytes: mask),
@@ -349,12 +365,6 @@ class _RegionSelectionPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = ui.Paint()
-      ..color = const ui.Color(0x889B70FF)
-      ..style = ui.PaintingStyle.stroke
-      ..strokeWidth = brushSize
-      ..strokeCap = ui.StrokeCap.round
-      ..strokeJoin = ui.StrokeJoin.round;
     final outline = ui.Paint()
       ..color = const ui.Color(0xFFFFD6FF)
       ..style = ui.PaintingStyle.stroke

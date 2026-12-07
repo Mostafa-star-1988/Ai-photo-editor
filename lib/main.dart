@@ -959,7 +959,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
   bool _hasAny(String value, List<String> words) =>
       words.any((word) => value.contains(word));
 
-  Future<void> _runAiCommand() async {
+  Future<void> _runAiCommand({bool selectRegion = false}) async {
     final prompt = _promptController.text.trim();
     if (prompt.isEmpty || _busy) return;
     final normalized = prompt.toLowerCase();
@@ -1029,16 +1029,40 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
       shapeLayers: _shapeLayers,
       layerOrder: _effectiveLayerOrder,
     );
-    final selection = await Navigator.of(context).push<AiRegionEditResult>(
-      MaterialPageRoute<AiRegionEditResult>(
-        builder: (_) => AiRegionEditorScreen(imageBytes: composedImage, initialPrompt: prompt),
-      ),
-    );
-    if (selection == null || !mounted) return;
+    if (selectRegion) {
+      final selection = await Navigator.of(context).push<AiRegionEditResult>(
+        MaterialPageRoute<AiRegionEditResult>(
+          builder: (_) => AiRegionEditorScreen(
+            imageBytes: composedImage,
+            initialPrompt: prompt,
+          ),
+        ),
+      );
+      if (selection == null || !mounted) return;
+      await _sendPromptToBackend(
+        selection.prompt,
+        maskBytes: selection.maskBytes,
+        sourceImageBytes: composedImage,
+      );
+      return;
+    }
 
+    // A fully transparent mask marks the complete image as editable.
+    // The compositor then applies the generated result to the full canvas.
+    final fullImageMask = img.Image(
+      width: normalizedForAi.width,
+      height: normalizedForAi.height,
+      numChannels: 4,
+    );
+    for (var y = 0; y < fullImageMask.height; y++) {
+      for (var x = 0; x < fullImageMask.width; x++) {
+        fullImageMask.setPixelRgba(x, y, 0, 0, 0, 0);
+      }
+    }
+    final fullMaskBytes = Uint8List.fromList(img.encodePng(fullImageMask));
     await _sendPromptToBackend(
-      selection.prompt,
-      maskBytes: selection.maskBytes,
+      prompt,
+      maskBytes: fullMaskBytes,
       sourceImageBytes: composedImage,
     );
   }
@@ -1495,8 +1519,22 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
               ),
             ),
             const SizedBox(height: 7),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                onPressed: _busy || _currentImageBytes == null
+                    ? null
+                    : () => _runAiCommand(selectRegion: true),
+                icon: const Icon(Icons.brush_rounded, size: 17),
+                label: const Text('أريد تعديل جزء محدد بالفرشاة'),
+                style: TextButton.styleFrom(
+                  foregroundColor: Colors.white70,
+                  visualDensity: VisualDensity.compact,
+                ),
+              ),
+            ),
             Text(
-              'أوامر المحرر والقوالب والحفظ تعمل محليًا. تعديلات AI تحتاج خادمًا آمنًا.',
+              'اكتب طلبك واضغط إرسال لتعديل الصورة مباشرة، أو اختر الفرشاة لتحديد جزء فقط. يدعم العربية والإنجليزية.',
               textDirection: TextDirection.rtl,
               style: TextStyle(color: Colors.white.withValues(alpha: 0.48),
                   fontSize: 10),

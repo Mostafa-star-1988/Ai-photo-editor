@@ -1418,27 +1418,34 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
     });
   }
 
+  T? _findLayer<T>(Iterable<T> layers, bool Function(T layer) matches) {
+    for (final layer in layers) {
+      if (matches(layer)) return layer;
+    }
+    return null;
+  }
+
   void _duplicateSelectedLayer() {
     final key = _selectedLayerKey;
     if (key == null) return;
     final id = DateTime.now().microsecondsSinceEpoch.toString();
     setState(() {
       if (key.startsWith('text:')) {
-        final source = _textLayers.where((item) => item.id == key.substring(5)).firstOrNull;
+        final source = _findLayer(_textLayers, (item) => item.id == key.substring(5));
         if (source == null) return;
         final copy = TextDesignLayer(id: id, text: source.text, x: (source.x + 0.03).clamp(0.0, 0.88).toDouble(), y: (source.y + 0.03).clamp(0.0, 0.94).toDouble(), fontSize: source.fontSize, color: source.color, bold: source.bold, alignment: source.alignment, rotation: source.rotation);
         _textLayers = [..._textLayers, copy];
         _layerOrder = [..._effectiveLayerOrder, DesignLayerOrderEntry(kind: DesignLayerKind.text, id: id)];
         _selectedLayerKey = 'text:$id';
       } else if (key.startsWith('image:')) {
-        final source = _imageLayers.where((item) => item.id == key.substring(6)).firstOrNull;
+        final source = _findLayer(_imageLayers, (item) => item.id == key.substring(6));
         if (source == null) return;
         final copy = ImageDesignLayer(id: id, assetKey: 'asset_$id', assetBase64: source.assetBase64, x: (source.x + 0.03).clamp(0.0, 0.88).toDouble(), y: (source.y + 0.03).clamp(0.0, 0.94).toDouble(), width: source.width, height: source.height, rotation: source.rotation, mask: source.mask, frameColor: source.frameColor, frameWidth: source.frameWidth, opacity: source.opacity);
         _imageLayers = [..._imageLayers, copy];
         _layerOrder = [..._effectiveLayerOrder, DesignLayerOrderEntry(kind: DesignLayerKind.image, id: id)];
         _selectedLayerKey = 'image:$id';
       } else if (key.startsWith('shape:')) {
-        final source = _shapeLayers.where((item) => item.id == key.substring(6)).firstOrNull;
+        final source = _findLayer(_shapeLayers, (item) => item.id == key.substring(6));
         if (source == null) return;
         final copy = ShapeDesignLayer(id: id, shape: source.shape, x: (source.x + 0.03).clamp(0.0, 0.88).toDouble(), y: (source.y + 0.03).clamp(0.0, 0.94).toDouble(), width: source.width, height: source.height, fillColor: source.fillColor, strokeColor: source.strokeColor, strokeWidth: source.strokeWidth, rotation: source.rotation);
         _shapeLayers = [..._shapeLayers, copy];

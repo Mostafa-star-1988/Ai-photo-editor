@@ -997,6 +997,13 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
       );
       return;
     }
+    final currentToken = await AiAuthService.instance.getAccessToken();
+    if (currentToken == null) {
+      await _signInForAi();
+      if (!mounted || await AiAuthService.instance.getAccessToken() == null) {
+        return;
+      }
+    }
     final decodedForAi = img.decodeImage(_currentImageBytes!);
     if (decodedForAi == null) {
       _message('صيغة الصورة غير مدعومة');

@@ -140,7 +140,6 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
   List<DesignLayerOrderEntry> _layerOrder = <DesignLayerOrderEntry>[];
   List<ShapeDesignLayer> _shapeLayers = <ShapeDesignLayer>[];
   String? _selectedLayerKey;
-  String? _selectedLayerKey;
   final List<Uint8List> _undoStack = <Uint8List>[];
   final List<Uint8List> _redoStack = <Uint8List>[];
   bool _busy = false;
@@ -1504,11 +1503,35 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
       for (final item in _shapeLayers) { if (item.id == entry.id) { layer = item; break; } }
       final selected = layer;
       if (selected == null) return const SizedBox.shrink();
-      return Positioned(left: canvasOrigin.dx + selected.x * canvasSize.width, top: canvasOrigin.dy + selected.y * canvasSize.height,
-        width: selected.width * canvasSize.width, height: selected.height * canvasSize.height,
-        child: GestureDetector(onTap: () => setState(() => _selectedLayerKey = 'shape:${selected.id}'), onPanUpdate: (details) => _moveShapeLayer(selected.id, details.delta.dx, details.delta.dy, canvasSize), onDoubleTap: () => _addShapeLayer(existing: selected),
-          child: _layerSelectionFrame(key: 'shape:${selected.id}', onSelect: () => setState(() => _selectedLayerKey = 'shape:${selected.id}'), onResize: (delta) => _resizeLayer(DesignLayerKind.shape, selected.id, delta.dx, delta.dy, canvasSize),
-            child: Transform.rotate(angle: selected.rotation, child: CustomPaint(painter: _ShapeLayerPreviewPainter(shape: selected.shape, fill: Color(int.parse(selected.fillColor.substring(1), radix: 16)), stroke: Color(int.parse(selected.strokeColor.substring(1), radix: 16)), strokeWidth: selected.strokeWidth)))))));
+      return Positioned(
+        left: canvasOrigin.dx + selected.x * canvasSize.width,
+        top: canvasOrigin.dy + selected.y * canvasSize.height,
+        width: selected.width * canvasSize.width,
+        height: selected.height * canvasSize.height,
+        child: GestureDetector(
+          onTap: () => setState(() => _selectedLayerKey = 'shape:${selected.id}'),
+          onPanUpdate: (details) => _moveShapeLayer(
+            selected.id, details.delta.dx, details.delta.dy, canvasSize),
+          onDoubleTap: () => _addShapeLayer(existing: selected),
+          child: _layerSelectionFrame(
+            key: 'shape:${selected.id}',
+            onSelect: () => setState(() => _selectedLayerKey = 'shape:${selected.id}'),
+            onResize: (delta) => _resizeLayer(
+              DesignLayerKind.shape, selected.id, delta.dx, delta.dy, canvasSize),
+            child: Transform.rotate(
+              angle: selected.rotation,
+              child: CustomPaint(
+                painter: _ShapeLayerPreviewPainter(
+                  shape: selected.shape,
+                  fill: Color(int.parse(selected.fillColor.substring(1), radix: 16)),
+                  stroke: Color(int.parse(selected.strokeColor.substring(1), radix: 16)),
+                  strokeWidth: selected.strokeWidth,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
     }
     if (entry.kind == DesignLayerKind.image) {
       ImageDesignLayer? layer;

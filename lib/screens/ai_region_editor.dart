@@ -27,8 +27,11 @@ class _AiRegionEditorScreenState extends State<AiRegionEditorScreen> {
   static const _accent = Color(0xFF9B70FF);
   final _promptController = TextEditingController();
   final List<List<Offset>> _strokes = <List<Offset>>[];
+  // true means this stroke marks pixels for editing; false restores them.
+  final List<bool> _strokeSelectModes = <bool>[];
   double _previewWidth = 1;
   double _brushSize = 28;
+  bool _selectMode = true;
   bool _creatingMask = false;
 
   @override
@@ -64,6 +67,7 @@ class _AiRegionEditorScreenState extends State<AiRegionEditorScreen> {
     setState(() {
       if (start || _strokes.isEmpty) {
         _strokes.add(<Offset>[normalized]);
+        _strokeSelectModes.add(_selectMode);
       } else {
         _strokes.last.add(normalized);
       }
@@ -84,20 +88,25 @@ class _AiRegionEditorScreenState extends State<AiRegionEditorScreen> {
       ui.Paint()..color = const ui.Color(0xFFFFFFFF),
     );
 
-    final erasePaint = ui.Paint()
-      ..blendMode = ui.BlendMode.clear
-      ..style = ui.PaintingStyle.stroke
-      ..strokeCap = ui.StrokeCap.round
-      ..strokeJoin = ui.StrokeJoin.round
-      ..strokeWidth = _brushSize * source.width / _previewWidth;
-
-    for (final stroke in _strokes) {
+    final strokeWidth = _brushSize * source.width / _previewWidth;
+    for (var index = 0; index < _strokes.length; index++) {
+      final stroke = _strokes[index];
       if (stroke.isEmpty) continue;
+      final selectsPixels = _strokeSelectModes[index];
+      final paint = ui.Paint()
+        ..blendMode = selectsPixels ? ui.BlendMode.clear : ui.BlendMode.src
+        ..color = const ui.Color(0xFFFFFFFF)
+        ..style = ui.PaintingStyle.stroke
+        ..strokeCap = ui.StrokeCap.round
+        ..strokeJoin = ui.StrokeJoin.round
+        ..strokeWidth = strokeWidth;
       if (stroke.length == 1) {
         canvas.drawCircle(
           ui.Offset(stroke.first.dx * source.width, stroke.first.dy * source.height),
-          erasePaint.strokeWidth / 2,
-          ui.Paint()..blendMode = ui.BlendMode.clear,
+          strokeWidth / 2,
+          ui.Paint()
+            ..blendMode = selectsPixels ? ui.BlendMode.clear : ui.BlendMode.src
+            ..color = const ui.Color(0xFFFFFFFF),
         );
         continue;
       }
@@ -106,7 +115,7 @@ class _AiRegionEditorScreenState extends State<AiRegionEditorScreen> {
       for (final point in stroke.skip(1)) {
         path.lineTo(point.dx * source.width, point.dy * source.height);
       }
-      canvas.drawPath(path, erasePaint);
+      canvas.drawPath(path, paint);
     }
 
     final picture = recorder.endRecording();
@@ -149,14 +158,20 @@ class _AiRegionEditorScreenState extends State<AiRegionEditorScreen> {
             tooltip: 'تراجع عن آخر تحديد',
             onPressed: _strokes.isEmpty || _creatingMask
                 ? null
-                : () => setState(() => _strokes.removeLast()),
+                : () => setState(() {
+                    _strokes.removeLast();
+                    _strokeSelectModes.removeLast();
+                  }),
             icon: const Icon(Icons.undo_rounded),
           ),
           IconButton(
             tooltip: 'مسح التحديد',
             onPressed: _strokes.isEmpty || _creatingMask
                 ? null
-                : () => setState(_strokes.clear),
+                : () => setState(() {
+                    _strokes.clear();
+                    _strokeSelectModes.clear();
+                  }),
             icon: const Icon(Icons.delete_outline_rounded),
           ),
         ],
@@ -201,6 +216,7 @@ class _AiRegionEditorScreenState extends State<AiRegionEditorScreen> {
                                   strokes: _strokes
                                       .map((stroke) => List<Offset>.of(stroke))
                                       .toList(growable: false),
+                                  strokeSelectModes: List<bool>.of(_strokeSelectModes),
                                   brushSize: _brushSize,
                                 ),
                               ),
@@ -225,9 +241,31 @@ class _AiRegionEditorScreenState extends State<AiRegionEditorScreen> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   const Text(
-                    'لوّن بإصبعك الجزء الذي تريد تغييره',
+                    'حدد الجزء الذي تريد تغييره، ويمكنك استبعاد أي جزء بالفرشاة العكسية',
                     textDirection: TextDirection.rtl,
                     style: TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 8),
+                  SegmentedButton<bool>(
+                    segments: const [
+                      ButtonSegment(
+                        value: true,
+                        icon: Icon(Icons.brush_rounded),
+                        label: Text('تحديد'),
+                      ),
+                      ButtonSegment(
+                        value: false,
+                        icon: Icon(Icons.auto_fix_normal_rounded),
+                        label: Text('استبعاد'),
+                      ),
+                    ],
+                    selected: <bool>{_selectMode},
+                    onSelectionChanged: _creatingMask
+                        ? null
+                        : (values) => setState(() => _selectMode = values.first),
+                    style: SegmentedButton.styleFrom(
+                      selectedBackgroundColor: _accent.withValues(alpha: 0.25),
+                    ),
                   ),
                   Row(
                     children: [
@@ -301,10 +339,12 @@ class _AiRegionEditorScreenState extends State<AiRegionEditorScreen> {
 class _RegionSelectionPainter extends CustomPainter {
   const _RegionSelectionPainter({
     required this.strokes,
+    required this.strokeSelectModes,
     required this.brushSize,
   });
 
   final List<List<Offset>> strokes;
+  final List<bool> strokeSelectModes;
   final double brushSize;
 
   @override
@@ -322,8 +362,23 @@ class _RegionSelectionPainter extends CustomPainter {
       ..strokeCap = ui.StrokeCap.round
       ..strokeJoin = ui.StrokeJoin.round;
 
-    for (final stroke in strokes) {
+    for (var index = 0; index < strokes.length; index++) {
+      final stroke = strokes[index];
       if (stroke.isEmpty) continue;
+      final selectsPixels = strokeSelectModes[index];
+      final paint = selectsPixels
+          ? ui.Paint()
+            ..color = const ui.Color(0x889B70FF)
+            ..style = ui.PaintingStyle.stroke
+            ..strokeWidth = brushSize
+            ..strokeCap = ui.StrokeCap.round
+            ..strokeJoin = ui.StrokeJoin.round
+          : ui.Paint()
+            ..color = const ui.Color(0x886B7280)
+            ..style = ui.PaintingStyle.stroke
+            ..strokeWidth = brushSize
+            ..strokeCap = ui.StrokeCap.round
+            ..strokeJoin = ui.StrokeJoin.round;
       final points = stroke
           .map((point) => ui.Offset(point.dx * size.width, point.dy * size.height))
           .toList();
@@ -343,5 +398,7 @@ class _RegionSelectionPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _RegionSelectionPainter oldDelegate) =>
-      oldDelegate.strokes != strokes || oldDelegate.brushSize != brushSize;
+      oldDelegate.strokes != strokes ||
+      oldDelegate.strokeSelectModes != strokeSelectModes ||
+      oldDelegate.brushSize != brushSize;
 }

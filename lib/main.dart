@@ -137,6 +137,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
   List<TextDesignLayer> _textLayers = <TextDesignLayer>[];
   List<ImageDesignLayer> _imageLayers = <ImageDesignLayer>[];
   List<DesignLayerOrderEntry> _layerOrder = <DesignLayerOrderEntry>[];
+  List<ShapeDesignLayer> _shapeLayers = <ShapeDesignLayer>[];
   final List<Uint8List> _undoStack = <Uint8List>[];
   final List<Uint8List> _redoStack = <Uint8List>[];
   bool _busy = false;
@@ -200,6 +201,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
         _textLayers = <TextDesignLayer>[];
         _imageLayers = <ImageDesignLayer>[];
         _layerOrder = <DesignLayerOrderEntry>[];
+        _shapeLayers = <ShapeDesignLayer>[];
         _undoStack.clear();
         _redoStack.clear();
         _status = 'تم تحميل الصورة';
@@ -325,6 +327,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
         layersJson: LayerComposer.encode(_textLayers),
         imageLayersJson: LayerComposer.encodeImages(_imageLayers),
         layerOrderJson: LayerComposer.encodeOrder(_effectiveLayerOrder),
+        shapeLayersJson: LayerComposer.encodeShapes(_shapeLayers),
       );
       if (!mounted) return;
       setState(() {
@@ -362,6 +365,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
         _textLayers = LayerComposer.decode(selected.layersJson);
         _imageLayers = LayerComposer.decodeImages(selected.imageLayersJson);
         _layerOrder = LayerComposer.decodeOrder(selected.layerOrderJson);
+        _shapeLayers = LayerComposer.decodeShapes(selected.shapeLayersJson);
         _undoStack.clear();
         _redoStack.clear();
         _status = 'تم فتح المشروع: ' + selected.name;
@@ -378,9 +382,11 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
     final order = <DesignLayerOrderEntry>[];
     final seen = <String>{};
     for (final entry in _layerOrder) {
-      final exists = entry.kind == DesignLayerKind.text
-          ? _textLayers.any((layer) => layer.id == entry.id)
-          : _imageLayers.any((layer) => layer.id == entry.id);
+      final exists = switch (entry.kind) {
+        DesignLayerKind.text => _textLayers.any((layer) => layer.id == entry.id),
+        DesignLayerKind.image => _imageLayers.any((layer) => layer.id == entry.id),
+        DesignLayerKind.shape => _shapeLayers.any((layer) => layer.id == entry.id),
+      };
       final key = '${entry.kind.name}:${entry.id}';
       if (exists && seen.add(key)) order.add(entry);
     }
@@ -395,6 +401,10 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
       if (seen.add(key)) {
         order.add(DesignLayerOrderEntry(kind: DesignLayerKind.text, id: layer.id));
       }
+    }
+    for (final layer in _shapeLayers) {
+      final key = 'shape:${layer.id}';
+      if (seen.add(key)) order.add(DesignLayerOrderEntry(kind: DesignLayerKind.shape, id: layer.id));
     }
     return order;
   }
@@ -766,7 +776,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
     }
     setState(() => _saving = true);
     try {
-      final exportBytes = await LayerComposer.compose(bytes, _textLayers, imageLayers: _imageLayers, layerOrder: _effectiveLayerOrder);
+      final exportBytes = await LayerComposer.compose(bytes, _textLayers, imageLayers: _imageLayers, shapeLayers: _shapeLayers, layerOrder: _effectiveLayerOrder);
       await Gal.putImageBytes(
         exportBytes,
         name: 'AI_Studio_' + DateTime.now().millisecondsSinceEpoch.toString(),
@@ -999,6 +1009,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
         imageBytes,
         _textLayers,
         imageLayers: _imageLayers,
+        shapeLayers: _shapeLayers,
         layerOrder: _effectiveLayerOrder,
       );
       String imageSubtype = 'jpeg';
@@ -1048,6 +1059,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
         _textLayers = <TextDesignLayer>[];
         _imageLayers = <ImageDesignLayer>[];
         _layerOrder = <DesignLayerOrderEntry>[];
+        _shapeLayers = <ShapeDesignLayer>[];
       });
       _promptController.clear();
       _message('تم تنفيذ التعديل واستلام الصورة الجديدة');
@@ -1149,6 +1161,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
                 _textLayers = <TextDesignLayer>[];
                 _imageLayers = <ImageDesignLayer>[];
                 _layerOrder = <DesignLayerOrderEntry>[];
+                _shapeLayers = <ShapeDesignLayer>[];
                 _status = 'قالب جديد: ' + preset.title;
               });
               _message('تم إنشاء القالب. افتح المحرر لتغيير النصوص وإضافة الصور.');

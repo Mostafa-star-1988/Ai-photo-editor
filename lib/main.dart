@@ -16,6 +16,7 @@ import 'services/ai_auth_service.dart';
 import 'services/project_storage.dart';
 import 'services/image_processor.dart';
 import 'services/ai_mask_compositor.dart';
+import 'services/ai_full_image_mask.dart';
 import 'services/design_layers.dart';
 
 void main() {
@@ -1049,17 +1050,10 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
 
     // A fully transparent mask marks the complete image as editable.
     // The compositor then applies the generated result to the full canvas.
-    final fullImageMask = img.Image(
+    final fullMaskBytes = AiFullImageMask.createPng(
       width: normalizedForAi.width,
       height: normalizedForAi.height,
-      numChannels: 4,
     );
-    for (var y = 0; y < fullImageMask.height; y++) {
-      for (var x = 0; x < fullImageMask.width; x++) {
-        fullImageMask.setPixelRgba(x, y, 0, 0, 0, 0);
-      }
-    }
-    final fullMaskBytes = Uint8List.fromList(img.encodePng(fullImageMask));
     await _sendPromptToBackend(
       prompt,
       maskBytes: fullMaskBytes,

@@ -1109,8 +1109,6 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
     } else if (_hasAny(command, ['اعكس الألوان', 'عكس الألوان', 'invert'])) {
       operation = 'invert';
       completedLabel = 'تم عكس ألوان الصورة';
-    }
-
     } else if (_hasAny(command, ['تمويه', 'blur'])) {
       operation = 'blur';
       completedLabel = 'تم تطبيق تمويه ناعم على الصورة';
@@ -1129,6 +1127,8 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
     } else if (_hasAny(command, ['أبرز حواف', 'الحواف', 'edges'])) {
       operation = 'edges';
       completedLabel = 'تم إبراز حواف الصورة';
+    }
+
     if (operation == null || completedLabel == null) return false;
 
     setState(() {
@@ -1198,7 +1198,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
                 (label: 'تفتيح', command: 'زود الإضاءة', icon: Icons.wb_sunny_outlined),
                 (label: 'تغميق', command: 'قلل الإضاءة', icon: Icons.nightlight_outlined),
                 (label: 'عكس الألوان', command: 'اعكس الألوان', icon: Icons.invert_colors_outlined),
-              ], sheetContext),
+              ]),
               const SizedBox(height: 18),
               const Text('التأثيرات الإبداعية',
                 style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFFD7C4FF))),
@@ -1232,7 +1232,6 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
   Widget _effectGrid(
     BuildContext sheetContext,
     List<({String label, String command, IconData icon})> items,
-    BuildContext ignored,
   ) {
     return GridView.builder(
       shrinkWrap: true,

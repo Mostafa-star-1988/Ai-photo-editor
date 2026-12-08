@@ -2546,8 +2546,10 @@ class _ImageAdjustmentsScreenState extends State<ImageAdjustmentsScreen> {
   List<double> _previewColorMatrix() {
     final s = _saturation;
     final c = _contrast;
-    final effectiveBrightness = _brightness * math.pow(2, _exposure);
-    final offset = 128 * (1 - c) + (effectiveBrightness - 1) * 255;
+    final effectiveBrightness =
+        (_brightness * math.pow(2, _exposure)).toDouble();
+    final offset = (128 * (1 - c) + (effectiveBrightness - 1) * 255)
+        .toDouble();
     return <double>[
       (0.213 + 0.787 * s) * c,
       (0.715 - 0.715 * s) * c,

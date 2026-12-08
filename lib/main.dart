@@ -54,6 +54,9 @@ class DesignPreset {
     required this.end,
     required this.heading,
     required this.caption,
+    this.category = 'بوست',
+    this.width = 1080,
+    this.height = 1350,
   });
   final String title;
   final String subtitle;
@@ -62,64 +65,72 @@ class DesignPreset {
   final Color end;
   final String heading;
   final String caption;
+  final String category;
+  final int width;
+  final int height;
 }
 
 const _presets = <DesignPreset>[
   DesignPreset(
-    title: 'منشور سوشيال ميديا',
-    subtitle: 'مقاس 4:5',
-    icon: Icons.grid_on_rounded,
-    start: Color(0xFF30204D),
-    end: Color(0xFF9B70FF),
-    heading: 'فكرتك تستحق أن تُرى',
-    caption: 'ابدأ تصميمك وعدّل كل التفاصيل',
+    title: 'منشور سوشيال ميديا', subtitle: 'بوست رأسي', category: 'بوست',
+    icon: Icons.grid_on_rounded, start: Color(0xFF30204D), end: Color(0xFF9B70FF),
+    heading: 'فكرتك تستحق أن تُرى', caption: 'ابدأ تصميمك وعدّل كل التفاصيل',
   ),
   DesignPreset(
-    title: 'قصة أو إعلان',
-    subtitle: 'مقاس 9:16',
-    icon: Icons.smartphone_rounded,
-    start: Color(0xFF172B43),
-    end: Color(0xFF3E9C9A),
-    heading: 'اصنع لحظتك',
-    caption: 'تصميمك يبدأ من هنا',
+    title: 'قصة أو إعلان', subtitle: 'ستوري', category: 'ستوري',
+    icon: Icons.smartphone_rounded, start: Color(0xFF172B43), end: Color(0xFF3E9C9A),
+    heading: 'اصنع لحظتك', caption: 'تصميمك يبدأ من هنا',
   ),
   DesignPreset(
-    title: 'ملصق إعلاني',
-    subtitle: 'مقاس عمودي',
-    icon: Icons.campaign_rounded,
-    start: Color(0xFF4B2429),
-    end: Color(0xFFE19A52),
-    heading: 'عرض مميز',
-    caption: 'أضف صورتك ونصك الخاص',
+    title: 'ملصق إعلاني', subtitle: 'بوستر', category: 'بوست',
+    icon: Icons.campaign_rounded, start: Color(0xFF4B2429), end: Color(0xFFE19A52),
+    heading: 'عرض مميز', caption: 'أضف صورتك ونصك الخاص',
   ),
   DesignPreset(
-    title: 'غلاف فيديو',
-    subtitle: 'مقاس 16:9',
-    icon: Icons.play_circle_outline_rounded,
-    start: Color(0xFF18243E),
-    end: Color(0xFF5969B8),
-    heading: 'عنوان يجذب الانتباه',
-    caption: 'غلاف احترافي لفيديو جديد',
+    title: 'غلاف فيديو', subtitle: 'غلاف أفقي', category: 'غلاف',
+    icon: Icons.play_circle_outline_rounded, start: Color(0xFF18243E), end: Color(0xFF5969B8),
+    heading: 'عنوان يجذب الانتباه', caption: 'غلاف احترافي لفيديو جديد',
   ),
   DesignPreset(
-    title: 'بطاقة تهنئة',
-    subtitle: 'مقاس مربع',
-    icon: Icons.card_giftcard_rounded,
-    start: Color(0xFF4A263F),
-    end: Color(0xFFCA7197),
-    heading: 'لحظات جميلة تستحق الاحتفال',
-    caption: 'اكتب تهنئتك وأضف صورتك',
+    title: 'بطاقة تهنئة', subtitle: 'كارد مربع', category: 'كارد',
+    icon: Icons.card_giftcard_rounded, start: Color(0xFF4A263F), end: Color(0xFFCA7197),
+    heading: 'لحظات جميلة تستحق الاحتفال', caption: 'اكتب تهنئتك وأضف صورتك',
   ),
   DesignPreset(
-    title: 'إعلان منتج', subtitle: 'مقاس 4:5', icon: Icons.shopping_bag_outlined,
-    start: Color(0xFF203B37), end: Color(0xFF70A99A), heading: 'اكتشف الجديد', caption: 'اعرض منتجك بطريقة مميزة',
+    title: 'إعلان منتج', subtitle: 'بوست رأسي', category: 'بوست',
+    icon: Icons.shopping_bag_outlined, start: Color(0xFF203B37), end: Color(0xFF70A99A),
+    heading: 'اكتشف الجديد', caption: 'اعرض منتجك بطريقة مميزة',
   ),
-  DesignPreset(title: 'غلاف بودكاست', subtitle: 'مقاس مربع', icon: Icons.headphones_rounded, start: Color(0xFF25223E), end: Color(0xFF7762B5), heading: 'مساحة للحوار', caption: 'أفكار تستحق الاستماع'),
-  DesignPreset(title: 'دعوة مناسبة', subtitle: 'مقاس 4:5', icon: Icons.mail_outline_rounded, start: Color(0xFF4A3430), end: Color(0xFFB98A65), heading: 'يسعدنا حضوركم', caption: 'موعد يجمعنا على الخير'),
-  DesignPreset(title: 'قائمة طعام', subtitle: 'مقاس عمودي', icon: Icons.restaurant_menu_rounded, start: Color(0xFF263C35), end: Color(0xFF789B79), heading: 'قائمة اليوم', caption: 'نكهات مختارة بعناية'),
-  DesignPreset(title: 'سيرة ذاتية', subtitle: 'مقاس A4', icon: Icons.badge_outlined, start: Color(0xFF253044), end: Color(0xFF647C9D), heading: 'نبذة مهنية', caption: 'خبراتك ومهاراتك في تصميم واضح'),
-  DesignPreset(title: 'عرض تقديمي', subtitle: 'مقاس 16:9', icon: Icons.slideshow_rounded, start: Color(0xFF35284C), end: Color(0xFF866BB0), heading: 'الفكرة تبدأ هنا', caption: 'عنوان عرضك التقديمي'),
-  DesignPreset(title: 'إعلان خصم', subtitle: 'مقاس 4:5', icon: Icons.local_offer_outlined, start: Color(0xFF4B252B), end: Color(0xFFCB6B68), heading: 'عرض لفترة محدودة', caption: 'اكتب تفاصيل العرض هنا'),
+  DesignPreset(
+    title: 'غلاف بودكاست', subtitle: 'كارد مربع', category: 'كارد',
+    icon: Icons.headphones_rounded, start: Color(0xFF25223E), end: Color(0xFF7762B5),
+    heading: 'مساحة للحوار', caption: 'أفكار تستحق الاستماع',
+  ),
+  DesignPreset(
+    title: 'دعوة مناسبة', subtitle: 'كارد', category: 'كارد',
+    icon: Icons.mail_outline_rounded, start: Color(0xFF4A3430), end: Color(0xFFB98A65),
+    heading: 'يسعدنا حضوركم', caption: 'موعد يجمعنا على الخير',
+  ),
+  DesignPreset(
+    title: 'قائمة طعام', subtitle: 'كارد رأسي', category: 'كارد',
+    icon: Icons.restaurant_menu_rounded, start: Color(0xFF263C35), end: Color(0xFF789B79),
+    heading: 'قائمة اليوم', caption: 'نكهات مختارة بعناية',
+  ),
+  DesignPreset(
+    title: 'سيرة ذاتية', subtitle: 'A4 للطباعة', category: 'طباعة',
+    icon: Icons.badge_outlined, start: Color(0xFF253044), end: Color(0xFF647C9D),
+    heading: 'نبذة مهنية', caption: 'خبراتك ومهاراتك في تصميم واضح',
+  ),
+  DesignPreset(
+    title: 'عرض تقديمي', subtitle: 'غلاف أفقي', category: 'غلاف',
+    icon: Icons.slideshow_rounded, start: Color(0xFF35284C), end: Color(0xFF866BB0),
+    heading: 'الفكرة تبدأ هنا', caption: 'عنوان عرضك التقديمي',
+  ),
+  DesignPreset(
+    title: 'إعلان خصم', subtitle: 'بوست رأسي', category: 'بوست',
+    icon: Icons.local_offer_outlined, start: Color(0xFF4B252B), end: Color(0xFFCB6B68),
+    heading: 'عرض لفترة محدودة', caption: 'اكتب تفاصيل العرض هنا',
+  ),
 ];
 
 class HomeEditorScreen extends StatefulWidget {
@@ -1068,6 +1079,15 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
     );
   }
 
+  Future<void> _runAiObjectRemoval() async {
+    if (_currentImageBytes == null) {
+      _message('افتح صورة أولًا ثم اختر العنصر الذي تريد حذفه');
+      return;
+    }
+    _promptController.text =
+        'أزل العنصر المحدد بالكامل، وأعد بناء الخلفية خلفه بشكل طبيعي وواقعي مع الحفاظ على بقية الصورة كما هي.';
+    await _runAiCommand(selectRegion: true);
+  }
 
   Future<bool> _applyLocalImageCommand(String command) async {
     final source = _currentImageBytes;
@@ -1452,14 +1472,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
   Future<Uint8List> _renderPreset(DesignPreset preset) async {
     const designWidth = 1080.0;
     const designHeight = 1350.0;
-    final dimensions = switch (preset.subtitle) {
-      'مقاس 9:16' => (width: 1080, height: 1920),
-      'مقاس 16:9' => (width: 1920, height: 1080),
-      'مقاس مربع' => (width: 1080, height: 1080),
-      'مقاس A4' => (width: 1275, height: 1800),
-      'مقاس عمودي' => (width: 1080, height: 1920),
-      _ => (width: 1080, height: 1350),
-    };
+    final dimensions = (width: preset.width, height: preset.height);
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder, Rect.fromLTWH(
       0, 0, dimensions.width.toDouble(), dimensions.height.toDouble(),
@@ -1974,7 +1987,8 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
       (icon: Icons.crop_rotate_rounded, label: 'تحرير', action: _openEditor),
       (icon: Icons.auto_awesome_rounded, label: 'تأثيرات', action: _openFilters),
       (icon: Icons.tune_rounded, label: 'ضبط', action: _openAdjustments),
-      (icon: Icons.auto_fix_high_rounded, label: 'AI تحديد', action: () {
+      (icon: Icons.auto_fix_high_rounded, label: 'AI إزالة عنصر', action: _runAiObjectRemoval),
+      (icon: Icons.select_all_rounded, label: 'AI تحديد', action: () {
         if (_promptController.text.trim().isEmpty) {
           _message('اكتب وصف التعديل في مربع AI أولًا');
           return;
@@ -2579,63 +2593,210 @@ class _ProjectLibraryScreenState extends State<ProjectLibraryScreen> {
   );
 }
 
-class TemplateGalleryScreen extends StatelessWidget {
+class _TemplateSize {
+  const _TemplateSize(this.label, this.width, this.height);
+  final String label;
+  final int width;
+  final int height;
+}
+
+class TemplateGalleryScreen extends StatefulWidget {
   const TemplateGalleryScreen({super.key, required this.onSelect});
   final ValueChanged<DesignPreset> onSelect;
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('قوالب التصميم')),
-        body: ListView.separated(
-          padding: const EdgeInsets.all(16),
-          itemCount: _presets.length,
-          separatorBuilder: (_, __) => const SizedBox(height: 14),
-          itemBuilder: (context, index) {
-            final preset = _presets[index];
-            return InkWell(
-              onTap: () => onSelect(preset),
-              borderRadius: BorderRadius.circular(22),
-              child: Container(
-                height: 190,
-                padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [preset.start, preset.end],
-                  ),
-                  borderRadius: BorderRadius.circular(22),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Icon(preset.icon, color: Colors.white, size: 30),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(preset.heading, textDirection: TextDirection.rtl,
-                            style: const TextStyle(color: Colors.white,
-                                fontSize: 23, fontWeight: FontWeight.bold)),
-                        const SizedBox(height: 5),
-                        Text(preset.title + ' • ' + preset.subtitle,
-                            textDirection: TextDirection.rtl,
-                            style: TextStyle(
-                                color: Colors.white.withValues(alpha: 0.8))),
-                      ],
-                    ),
-                    const Align(
-                      alignment: Alignment.centerLeft,
-                      child: Icon(Icons.arrow_forward_rounded,
-                          color: Colors.white),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-        ),
+  State<TemplateGalleryScreen> createState() => _TemplateGalleryScreenState();
+}
+
+class _TemplateGalleryScreenState extends State<TemplateGalleryScreen> {
+  static const _categories = <String>['بوست', 'كارد', 'ستوري', 'غلاف', 'طباعة'];
+  static const Map<String, List<_TemplateSize>> _sizeOptions = {
+    'بوست': [
+      _TemplateSize('مربع — 1080 × 1080 px', 1080, 1080),
+      _TemplateSize('رأسي — 1080 × 1350 px', 1080, 1350),
+      _TemplateSize('أفقي — 1080 × 566 px', 1080, 566),
+    ],
+    'كارد': [
+      _TemplateSize('مربع — 1080 × 1080 px', 1080, 1080),
+      _TemplateSize('كارد أفقي — 1200 × 628 px', 1200, 628),
+      _TemplateSize('كارد رأسي — 1080 × 1350 px', 1080, 1350),
+    ],
+    'ستوري': [
+      _TemplateSize('ستوري — 1080 × 1920 px', 1080, 1920),
+    ],
+    'غلاف': [
+      _TemplateSize('Full HD — 1920 × 1080 px', 1920, 1080),
+      _TemplateSize('HD — 1280 × 720 px', 1280, 720),
+      _TemplateSize('مربع — 1080 × 1080 px', 1080, 1080),
+    ],
+    'طباعة': [
+      _TemplateSize('A4 — 2480 × 3508 px (300 DPI)', 2480, 3508),
+      _TemplateSize('A5 — 1748 × 2480 px (300 DPI)', 1748, 2480),
+    ],
+  };
+
+  String _selectedCategory = 'بوست';
+  String _selectedSizeLabel = 'رأسي — 1080 × 1350 px';
+
+  List<_TemplateSize> get _availableSizes => _sizeOptions[_selectedCategory]!;
+  _TemplateSize get _selectedSize => _availableSizes.firstWhere(
+        (size) => size.label == _selectedSizeLabel,
+        orElse: () => _availableSizes.first,
       );
+
+  @override
+  Widget build(BuildContext context) {
+    final presets = _presets
+        .where((preset) => preset.category == _selectedCategory)
+        .toList(growable: false);
+    final size = _selectedSize;
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('قوالب التصميم')),
+      body: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(16, 12, 16, 8),
+              child: Text(
+                'اختر نوع التصميم أولًا، ثم حدد المقاس الدقيق قبل فتح القالب.',
+                textDirection: TextDirection.rtl,
+                style: TextStyle(color: Colors.white70, height: 1.4),
+              ),
+            ),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              reverse: true,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              child: Row(
+                children: _categories.map((category) => Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: ChoiceChip(
+                    label: Text(category),
+                    selected: _selectedCategory == category,
+                    onSelected: (_) => setState(() {
+                      _selectedCategory = category;
+                      _selectedSizeLabel = _sizeOptions[category]!.first.label;
+                    }),
+                  ),
+                )).toList(),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+              child: DropdownButtonFormField<String>(
+                value: _selectedSizeLabel,
+                isExpanded: true,
+                decoration: InputDecoration(
+                  labelText: 'مقاس التصميم',
+                  filled: true,
+                  fillColor: const Color(0xFF201D2B),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide.none,
+                  ),
+                ),
+                items: _availableSizes.map((option) => DropdownMenuItem<String>(
+                  value: option.label,
+                  child: Text(option.label, textDirection: TextDirection.rtl),
+                )).toList(),
+                onChanged: (value) {
+                  if (value != null) setState(() => _selectedSizeLabel = value);
+                },
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Text(
+                'المقاس المختار: ${size.width} × ${size.height} بكسل',
+                textDirection: TextDirection.rtl,
+                style: const TextStyle(color: Colors.white54, fontSize: 12),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Expanded(
+              child: ListView.separated(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
+                itemCount: presets.length,
+                separatorBuilder: (_, __) => const SizedBox(height: 12),
+                itemBuilder: (context, index) {
+                  final preset = presets[index];
+                  return InkWell(
+                    onTap: () => widget.onSelect(DesignPreset(
+                      title: preset.title,
+                      subtitle: '${size.width} × ${size.height} px',
+                      icon: preset.icon,
+                      start: preset.start,
+                      end: preset.end,
+                      heading: preset.heading,
+                      caption: preset.caption,
+                      category: preset.category,
+                      width: size.width,
+                      height: size.height,
+                    )),
+                    borderRadius: BorderRadius.circular(20),
+                    child: Container(
+                      height: 156,
+                      padding: const EdgeInsets.all(18),
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [preset.start, preset.end],
+                        ),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 76,
+                            height: 108,
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: 0.18),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: Colors.white24),
+                            ),
+                            child: Icon(preset.icon, color: Colors.white, size: 30),
+                          ),
+                          const SizedBox(width: 16),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Text(preset.title,
+                                  textDirection: TextDirection.rtl,
+                                  style: const TextStyle(
+                                    color: Colors.white, fontSize: 18,
+                                    fontWeight: FontWeight.bold,
+                                  )),
+                                const SizedBox(height: 7),
+                                Text(preset.heading,
+                                  textDirection: TextDirection.rtl,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(color: Colors.white70)),
+                                const SizedBox(height: 7),
+                                Text('${size.width} × ${size.height} px',
+                                  textDirection: TextDirection.ltr,
+                                  style: const TextStyle(color: Colors.white70, fontSize: 11)),
+                              ],
+                            ),
+                          ),
+                          const Icon(Icons.arrow_forward_rounded, color: Colors.white),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class ImageAdjustmentSettings {

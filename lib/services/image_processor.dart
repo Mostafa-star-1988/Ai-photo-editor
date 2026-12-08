@@ -29,6 +29,21 @@ class ImageProcessor {
       'rotate270' => img.copyRotate(oriented, angle: 270),
       'flipVertical' => img.flipVertical(oriented),
       'invert' => img.invert(oriented),
+      'blur' => img.gaussianBlur(oriented, radius: 7),
+      'vignette' => img.vignette(
+          oriented,
+          start: 0.28,
+          end: 0.88,
+          amount: 0.78,
+        ),
+      'pixelate' => img.pixelate(
+          oriented,
+          size: 14,
+          mode: img.PixelateMode.average,
+        ),
+      'emboss' => img.emboss(oriented, amount: 0.85),
+      'edges' => img.sobel(oriented, amount: 1),
+      'sketch' => img.sketch(oriented, amount: 1),
       'adjust' => img.adjustColor(
           oriented,
           brightness: (options['brightness'] as num?)?.toDouble() ?? 1,

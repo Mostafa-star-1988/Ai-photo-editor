@@ -1,4 +1,5 @@
 import 'dart:typed_data';
+import 'dart:math' as math;
 import 'dart:convert';
 import 'dart:ui' as ui;
 
@@ -291,6 +292,8 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
             'brightness': settings.brightness,
             'contrast': settings.contrast,
             'saturation': settings.saturation,
+            'exposure': settings.exposure,
+            'hue': settings.hue,
           },
         },
       );
@@ -1263,7 +1266,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
                 (label: 'دوران 90°', command: 'دور الصورة 90 درجة', icon: Icons.rotate_right_rounded),
                 (label: 'دوران 180°', command: 'دوران 180', icon: Icons.sync_rounded),
                 (label: 'دوران 270°', command: 'دوران 270', icon: Icons.rotate_left_rounded),
-              ], sheetContext),
+              ]),
             ],
           ),
         ),
@@ -2474,11 +2477,15 @@ class ImageAdjustmentSettings {
     required this.brightness,
     required this.contrast,
     required this.saturation,
+    required this.exposure,
+    required this.hue,
   });
 
   final double brightness;
   final double contrast;
   final double saturation;
+  final double exposure;
+  final double hue;
 }
 
 class ImageAdjustmentsScreen extends StatefulWidget {
@@ -2494,12 +2501,16 @@ class _ImageAdjustmentsScreenState extends State<ImageAdjustmentsScreen> {
   double _brightness = 1;
   double _contrast = 1;
   double _saturation = 1;
+  double _exposure = 0;
+  double _hue = 0;
 
   void _reset() {
     setState(() {
       _brightness = 1;
       _contrast = 1;
       _saturation = 1;
+      _exposure = 0;
+      _hue = 0;
     });
   }
 
@@ -2535,7 +2546,8 @@ class _ImageAdjustmentsScreenState extends State<ImageAdjustmentsScreen> {
   List<double> _previewColorMatrix() {
     final s = _saturation;
     final c = _contrast;
-    final offset = 128 * (1 - c) + (_brightness - 1) * 255;
+    final effectiveBrightness = _brightness * math.pow(2, _exposure);
+    final offset = 128 * (1 - c) + (effectiveBrightness - 1) * 255;
     return <double>[
       (0.213 + 0.787 * s) * c,
       (0.715 - 0.715 * s) * c,
@@ -2552,6 +2564,27 @@ class _ImageAdjustmentsScreenState extends State<ImageAdjustmentsScreen> {
       (0.072 + 0.928 * s) * c,
       0,
       offset,
+      0, 0, 0, 1, 0,
+    ];
+  }
+
+  List<double> _huePreviewMatrix() {
+    final radians = _hue * math.pi / 180;
+    final cosA = math.cos(radians);
+    final sinA = math.sin(radians);
+    return <double>[
+      0.213 + cosA * 0.787 - sinA * 0.213,
+      0.715 - cosA * 0.715 - sinA * 0.715,
+      0.072 - cosA * 0.072 + sinA * 0.928,
+      0, 0,
+      0.213 - cosA * 0.213 + sinA * 0.143,
+      0.715 + cosA * 0.285 + sinA * 0.140,
+      0.072 - cosA * 0.072 - sinA * 0.283,
+      0, 0,
+      0.213 - cosA * 0.213 - sinA * 0.787,
+      0.715 - cosA * 0.715 + sinA * 0.715,
+      0.072 + cosA * 0.928 + sinA * 0.072,
+      0, 0,
       0, 0, 0, 1, 0,
     ];
   }
@@ -2579,8 +2612,11 @@ class _ImageAdjustmentsScreenState extends State<ImageAdjustmentsScreen> {
                     color: const Color(0xFF201D2B),
                     alignment: Alignment.center,
                     child: ColorFiltered(
-                      colorFilter: ColorFilter.matrix(_previewColorMatrix()),
-                      child: Image.memory(widget.imageBytes, fit: BoxFit.contain),
+                      colorFilter: ColorFilter.matrix(_huePreviewMatrix()),
+                      child: ColorFiltered(
+                        colorFilter: ColorFilter.matrix(_previewColorMatrix()),
+                        child: Image.memory(widget.imageBytes, fit: BoxFit.contain),
+                      ),
                     ),
                   ),
                 ),
@@ -2615,6 +2651,20 @@ class _ImageAdjustmentsScreenState extends State<ImageAdjustmentsScreen> {
                     max: 2,
                     onChanged: (v) => setState(() => _saturation = v),
                   ),
+                  _adjustmentSlider(
+                    title: 'التعريض',
+                    value: _exposure,
+                    min: -1,
+                    max: 1,
+                    onChanged: (v) => setState(() => _exposure = v),
+                  ),
+                  _adjustmentSlider(
+                    title: 'درجة اللون (Hue)',
+                    value: _hue,
+                    min: -90,
+                    max: 90,
+                    onChanged: (v) => setState(() => _hue = v),
+                  ),
                   const SizedBox(height: 8),
                   SizedBox(
                     width: double.infinity,
@@ -2624,6 +2674,8 @@ class _ImageAdjustmentsScreenState extends State<ImageAdjustmentsScreen> {
                           brightness: _brightness,
                           contrast: _contrast,
                           saturation: _saturation,
+                          exposure: _exposure,
+                          hue: _hue,
                         ),
                       ),
                       icon: const Icon(Icons.check_rounded),

@@ -41,6 +41,8 @@ void main() {
     for (final operation in <String>[
       'rotate180', 'rotate270', 'flipVertical', 'invert',
       'blur', 'vignette', 'pixelate', 'emboss', 'edges', 'sketch',
+      'gammaBright', 'gammaDark', 'exposureUp', 'exposureDown',
+      'hueWarm', 'hueCool', 'bleach', 'solarize', 'normalize',
     ]) {
       final output = ImageProcessor.process(
         fixture(),

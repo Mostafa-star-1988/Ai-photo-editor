@@ -26,6 +26,21 @@ void main() {
     expect(img.decodeImage(output), isNotNull);
   });
 
+  test('manual adjustment supports exposure and hue', () {
+    final output = ImageProcessor.process(
+      fixture(),
+      <String, Object?>{
+        'operation': 'adjust',
+        'brightness': 1.1,
+        'contrast': 1.15,
+        'saturation': 1.2,
+        'exposure': 0.35,
+        'hue': 18,
+      },
+    );
+    expect(img.decodeImage(output), isNotNull);
+  });
+
   test('rotate operation swaps landscape dimensions', () {
     final output = ImageProcessor.process(
       fixture(),

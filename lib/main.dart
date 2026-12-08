@@ -1776,6 +1776,109 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
     );
   }
 
+
+  Future<void> _openToolbox() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xFF1C1926),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (sheetContext) {
+        Widget section(String title, List<Widget> children) => Padding(
+          padding: const EdgeInsets.only(bottom: 18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 8, 4, 10),
+                child: Text(title, textDirection: TextDirection.rtl,
+                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold,
+                    color: Color(0xFFD7C4FF))),
+              ),
+              ...children,
+            ],
+          ),
+        );
+        Widget item(IconData icon, String title, String subtitle,
+            Future<void> Function() action) => ListTile(
+          contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+          leading: Container(
+            width: 42, height: 42,
+            decoration: BoxDecoration(
+              color: _purple.withValues(alpha: 0.13),
+              borderRadius: BorderRadius.circular(13),
+            ),
+            child: Icon(icon, color: _purple),
+          ),
+          title: Text(title, textDirection: TextDirection.rtl,
+            style: const TextStyle(fontWeight: FontWeight.w600)),
+          subtitle: Text(subtitle, textDirection: TextDirection.rtl,
+            style: const TextStyle(fontSize: 11, color: Colors.white54)),
+          onTap: () {
+            Navigator.of(sheetContext).pop();
+            action();
+          },
+        );
+        return SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(18, 12, 18, 24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(child: Container(width: 42, height: 4,
+                  decoration: BoxDecoration(color: Colors.white24,
+                    borderRadius: BorderRadius.circular(8)))),
+                const SizedBox(height: 16),
+                const Text('كل أدوات التحرير', textDirection: TextDirection.rtl,
+                  style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 5),
+                const Text('كل وظيفة في مكان واحد بدون أدوات مكررة',
+                  textDirection: TextDirection.rtl,
+                  style: TextStyle(color: Colors.white54, fontSize: 12)),
+                const SizedBox(height: 14),
+                section('تحرير الصورة', [
+                  item(Icons.tune_rounded, 'المحرر اليدوي',
+                    'قص وتدوير ورسم ونصوص وملصقات', _openEditor),
+                  item(Icons.auto_awesome_mosaic_rounded, 'الفلاتر',
+                    'تأثيرات جاهزة ومظهر الصورة', _openFilters),
+                  item(Icons.wb_sunny_outlined, 'الإضاءة والألوان',
+                    'السطوع والتباين والتشبع', _openAdjustments),
+                ]),
+                section('التصميم والطبقات', [
+                  item(Icons.text_fields_rounded, 'إضافة نص',
+                    'كتابة عنوان أو تعليق على الصورة', _addTextLayer),
+                  item(Icons.add_photo_alternate_outlined, 'تركيب صورة',
+                    'إضافة صورة كطبقة مستقلة', _addImageLayer),
+                  item(Icons.category_outlined, 'الأشكال',
+                    'إضافة أشكال قابلة للتحرير', _addShapeLayer),
+                  item(Icons.layers_rounded, 'إدارة الطبقات',
+                    'ترتيب العناصر وتحديدها', _manageLayers),
+                  item(Icons.dashboard_customize_rounded, 'قوالب التصميم',
+                    'ابدأ من مقاسات وتصميمات جاهزة', _openTemplates),
+                ]),
+                section('المشاريع والملفات', [
+                  item(Icons.save_rounded, 'حفظ المشروع',
+                    'احفظ التصميم وتابع العمل لاحقًا', _saveProject),
+                  item(Icons.folder_open_rounded, 'مشاريعي',
+                    'فتح أو حذف مشروع محفوظ', _openProjectLibrary),
+                  item(Icons.download_rounded, 'تصدير الصورة',
+                    'حفظ النتيجة في مكتبة الصور', _saveImage),
+                  item(Icons.photo_library_outlined, 'فتح صورة',
+                    'اختيار صورة من الجهاز', _pickImage),
+                  item(Icons.camera_alt_outlined, 'التقاط صورة',
+                    'استخدام كاميرا الجهاز',
+                    () => _pickImage(source: ImageSource.camera)),
+                ]),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   Widget _buildPreview() {
     final bytes = _currentImageBytes;
     if (bytes == null) {
@@ -1818,7 +1921,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
 
     final decoded = img.decodeImage(bytes);
     return Container(
-      height: 310,
+      height: MediaQuery.sizeOf(context).height * 0.48,
       width: double.infinity,
       decoration: BoxDecoration(
         color: _surface,
@@ -1866,57 +1969,66 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(
-          title: const Row(children: [
-            Icon(Icons.auto_awesome, color: _purple),
-            SizedBox(width: 9),
-            Text('AI Studio', style: TextStyle(fontWeight: FontWeight.bold)),
-          ]),
-          actions: [
-            if (_currentImageBytes != null) ...[
-              IconButton(
-                tooltip: 'تراجع',
-                onPressed: _undoStack.isEmpty ? null : _undoEdit,
-                icon: const Icon(Icons.undo_rounded),
-              ),
-              IconButton(
-                tooltip: 'إعادة',
-                onPressed: _redoStack.isEmpty ? null : _redoEdit,
-                icon: const Icon(Icons.redo_rounded),
-              ),
-              IconButton(
-                tooltip: 'استعادة الأصل',
-                onPressed: _resetToOriginal,
-                icon: const Icon(Icons.restart_alt_rounded),
-              ),
-              IconButton(
-                tooltip: 'حفظ',
-                onPressed: _saveImage,
-                icon: const Icon(Icons.download_rounded),
-              ),
-            ],
-            IconButton(
-              tooltip: _aiSignedIn ? 'مسح جلسة AI من الجهاز' : 'تسجيل الدخول لخدمة AI',
-              onPressed: _busy || _saving
-                  ? null
-                  : (_aiSignedIn ? _signOutFromAi : _signInForAi),
-              icon: Icon(_aiSignedIn
-                  ? Icons.verified_user_outlined
-                  : Icons.login_rounded),
+    appBar: AppBar(
+      title: const Row(children: [
+        Icon(Icons.auto_awesome, color: _purple),
+        SizedBox(width: 9),
+        Text('AI Photo Editor',
+          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
+      ]),
+      actions: [
+        if (_currentImageBytes != null) ...[
+          IconButton(
+            tooltip: 'تراجع',
+            onPressed: _undoStack.isEmpty ? null : _undoEdit,
+            icon: const Icon(Icons.undo_rounded),
+          ),
+          IconButton(
+            tooltip: 'إعادة',
+            onPressed: _redoStack.isEmpty ? null : _redoEdit,
+            icon: const Icon(Icons.redo_rounded),
+          ),
+          IconButton(
+            tooltip: 'حفظ الصورة',
+            onPressed: _busy || _saving ? null : _saveImage,
+            icon: const Icon(Icons.download_rounded),
+          ),
+        ],
+        IconButton(
+          tooltip: 'مشاريعي',
+          onPressed: _busy || _saving ? null : _openProjectLibrary,
+          icon: const Icon(Icons.folder_open_rounded),
+        ),
+        PopupMenuButton<String>(
+          tooltip: 'الحساب',
+          onSelected: (value) {
+            if (value == 'auth') {
+              _aiSignedIn ? _signOutFromAi() : _signInForAi();
+            } else if (value == 'templates') {
+              _openTemplates();
+            } else if (value == 'project') {
+              _saveProject();
+            }
+          },
+          itemBuilder: (context) => [
+            PopupMenuItem(
+              value: 'auth',
+              child: Text(_aiSignedIn ? 'تسجيل الخروج من AI' : 'تسجيل الدخول إلى AI'),
             ),
-            IconButton(
-              tooltip: 'مشاريعي',
-              onPressed: _busy || _saving ? null : _openProjectLibrary,
-              icon: const Icon(Icons.folder_open_rounded),
-            ),
-            const SizedBox(width: 6),
+            const PopupMenuItem(value: 'templates', child: Text('قوالب التصميم')),
+            const PopupMenuItem(value: 'project', child: Text('حفظ المشروع')),
           ],
         ),
-        body: SafeArea(
-          child: Stack(children: [
-            ListView(
-              padding: const EdgeInsets.fromLTRB(16, 6, 16, 28),
-              children: [
+        const SizedBox(width: 4),
+      ],
+    ),
+    body: SafeArea(
+      child: Stack(
+        children: [
+          ListView(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+            children: [
+              if (_currentImageBytes == null) ...[
                 Container(
                   padding: const EdgeInsets.all(20),
                   decoration: BoxDecoration(
@@ -1925,146 +2037,117 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
                       end: Alignment.bottomLeft,
                       colors: [Color(0xFF39265D), Color(0xFF211D32), Color(0xFF17151F)],
                     ),
-                    borderRadius: BorderRadius.circular(26),
-                    border: Border.all(color: _purple.withValues(alpha: 0.30)),
-                    boxShadow: [BoxShadow(color: _purple.withValues(alpha: 0.10), blurRadius: 24, offset: const Offset(0, 10))],
+                    borderRadius: BorderRadius.circular(24),
+                    border: Border.all(color: _purple.withValues(alpha: 0.28)),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      const Text('استوديو الصور الذكي',
+                        textDirection: TextDirection.rtl,
+                        style: TextStyle(fontSize: 23, fontWeight: FontWeight.bold)),
+                      const SizedBox(height: 8),
+                      Text('افتح صورة وابدأ تحريرها في مساحة عمل واسعة، أو أنشئ تصميمًا من قالب.',
+                        textDirection: TextDirection.rtl,
+                        style: TextStyle(color: Colors.white.withValues(alpha: 0.7),
+                          height: 1.5, fontSize: 13)),
+                      const SizedBox(height: 18),
                       Row(children: [
-                        Container(width: 42, height: 42,
-                          decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(14)),
-                          child: const Icon(Icons.auto_awesome_rounded, color: Color(0xFFD7C4FF))),
-                        const SizedBox(width: 11),
-                        const Expanded(child: Text('AI PHOTO STUDIO', style: TextStyle(letterSpacing: 1.5, fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFFD7C4FF)))),
-                        const Icon(Icons.circle, size: 7, color: Color(0xFF75D6AE)),
-                        const SizedBox(width: 5),
-                        const Text('جاهز', style: TextStyle(fontSize: 10, color: Color(0xFFB9E8D3))),
-                      ]),
-                      const SizedBox(height: 20),
-                      const Text('حوّل أفكارك إلى تصميم احترافي', textDirection: TextDirection.rtl,
-                        style: TextStyle(fontSize: 22, height: 1.35, fontWeight: FontWeight.bold)),
-                      const SizedBox(height: 7),
-                      Text('حرّر صورك، ركّب العناصر، وابدأ من قوالب جاهزة.', textDirection: TextDirection.rtl,
-                        style: TextStyle(color: Colors.white.withValues(alpha: 0.70), fontSize: 12)),
-                      const SizedBox(height: 17),
-                      Row(children: [
-                        Expanded(child: FilledButton.icon(onPressed: _busy || _saving ? null : _pickImage,
-                          icon: const Icon(Icons.add_photo_alternate_outlined, size: 18), label: const Text('ابدأ بصورة'),
-                          style: FilledButton.styleFrom(backgroundColor: _purple, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical: 13)))),
-                        const SizedBox(width: 9),
-                        Expanded(child: OutlinedButton.icon(onPressed: _busy || _saving ? null : _openTemplates,
-                          icon: const Icon(Icons.dashboard_customize_outlined, size: 18), label: const Text('استكشف القوالب'),
-                          style: OutlinedButton.styleFrom(foregroundColor: Colors.white, side: BorderSide(color: Colors.white.withValues(alpha: 0.25)), padding: const EdgeInsets.symmetric(vertical: 13)))),
+                        Expanded(child: FilledButton.icon(
+                          onPressed: _busy || _saving ? null : _pickImage,
+                          icon: const Icon(Icons.add_photo_alternate_outlined),
+                          label: const Text('فتح صورة'),
+                          style: FilledButton.styleFrom(backgroundColor: _purple,
+                            padding: const EdgeInsets.symmetric(vertical: 13)),
+                        )),
+                        const SizedBox(width: 10),
+                        Expanded(child: OutlinedButton.icon(
+                          onPressed: _busy || _saving ? null : _openTemplates,
+                          icon: const Icon(Icons.dashboard_customize_outlined),
+                          label: const Text('القوالب'),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: Colors.white,
+                            side: BorderSide(color: Colors.white.withValues(alpha: 0.25)),
+                            padding: const EdgeInsets.symmetric(vertical: 13)),
+                        )),
                       ]),
                     ],
                   ),
                 ),
                 const SizedBox(height: 18),
-                _buildPromptBox(),
-                const SizedBox(height: 16),
                 _buildPreview(),
-                const SizedBox(height: 10),
-                Text(_status, textDirection: TextDirection.rtl,
-                    style: TextStyle(color: Colors.white.withValues(alpha: 0.48),
-                        fontSize: 11)),
                 const SizedBox(height: 18),
+                _featureTile(
+                  icon: Icons.folder_open_rounded,
+                  title: 'مشاريعي المحفوظة',
+                  subtitle: 'تابع تصميماتك السابقة',
+                  onTap: _openProjectLibrary,
+                ),
+              ] else ...[
                 Row(
                   textDirection: TextDirection.rtl,
                   children: [
-                    const Expanded(child: Text('أدوات الاستوديو', textDirection: TextDirection.rtl,
+                    const Expanded(child: Text('مساحة التحرير',
+                      textDirection: TextDirection.rtl,
                       style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold))),
-                    Text('تعديل • تصميم • تركيب', style: TextStyle(color: Colors.white.withValues(alpha: 0.48), fontSize: 10)),
+                    Text(_currentProjectName,
+                      style: const TextStyle(color: Colors.white54, fontSize: 11),
+                      maxLines: 1, overflow: TextOverflow.ellipsis),
                   ],
                 ),
-                const SizedBox(height: 11),
-                GridView.count(
-                  crossAxisCount: 2,
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  mainAxisSpacing: 10,
-                  crossAxisSpacing: 10,
-                  childAspectRatio: 1.35,
+                const SizedBox(height: 10),
+                _buildPreview(),
+                const SizedBox(height: 9),
+                Row(
                   children: [
-                    _featureTile(icon: Icons.tune_rounded, title: 'محرر الصور',
-                        subtitle: 'قص، رسم، نصوص وملصقات',
-                        onTap: _openEditor),
-                    _featureTile(icon: Icons.auto_awesome_mosaic_rounded,
-                        title: 'الفلاتر والتأثيرات',
-                        subtitle: 'أبيض وأسود، سيبيا، ألوان وتباين',
-                        onTap: _openFilters),
-                    _featureTile(icon: Icons.crop_rotate_rounded,
-                        title: 'قص وتدوير',
-                        subtitle: 'قص حر وتعديل اتجاه الصورة',
-                        onTap: _openEditor),
-                    _featureTile(icon: Icons.text_fields_rounded,
-                        title: 'إضافة نص',
-                        subtitle: 'اكتب عنوانًا أو تعليقًا على التصميم',
-                        onTap: _addTextLayer),
-                    _featureTile(icon: Icons.category_outlined,
-                        title: 'الأشكال الهندسية',
-                        subtitle: 'مستطيل، دائرة، خط وأشكال قابلة للتعديل',
-                        onTap: _addShapeLayer),
-                    _featureTile(icon: Icons.add_photo_alternate_outlined,
-                        title: 'تركيب الصور',
-                        subtitle: 'أضف صورة فوق التصميم كطبقة مستقلة',
-                        onTap: _addImageLayer),
-                    _featureTile(icon: Icons.dashboard_customize_rounded,
-                        title: 'قوالب التصميم',
-                        subtitle: 'منشورات وقصص وملصقات',
-                        onTap: _openTemplates),
-                    _featureTile(icon: Icons.tune_rounded,
-                        title: 'ضبط الصورة',
-                        subtitle: 'إضاءة وتباين وتشبع الألوان',
-                        onTap: _openAdjustments),
-                    _featureTile(icon: Icons.layers_rounded,
-                        title: 'طبقات التصميم',
-                        subtitle: 'إضافة النصوص وتحريكها وتعديلها',
-                        onTap: _manageLayers),
-                    _featureTile(icon: Icons.photo_library_outlined,
-                        title: 'اختيار صورة',
-                        subtitle: 'استيراد من مكتبة الصور',
-                        onTap: _pickImage),
-                    _featureTile(icon: Icons.save_rounded,
-                        title: 'حفظ المشروع',
-                        subtitle: 'الاحتفاظ به للمتابعة لاحقًا',
-                        onTap: _saveProject),
-                    _featureTile(icon: Icons.folder_open_rounded,
-                        title: 'مشاريعي',
-                        subtitle: 'فتح أو حذف تصميم محفوظ',
-                        onTap: _openProjectLibrary),
-                    _featureTile(icon: Icons.save_alt_rounded,
-                        title: 'تصدير الصورة',
-                        subtitle: 'حفظ النتيجة في الصور',
-                        onTap: _saveImage),
+                    Expanded(child: FilledButton.icon(
+                      onPressed: _busy || _saving ? null : _openEditor,
+                      icon: const Icon(Icons.fullscreen_rounded),
+                      label: const Text('فتح مساحة التحرير'),
+                      style: FilledButton.styleFrom(backgroundColor: _purple,
+                        padding: const EdgeInsets.symmetric(vertical: 13)),
+                    )),
+                    const SizedBox(width: 9),
+                    IconButton.filledTonal(
+                      tooltip: 'أدوات التحرير',
+                      onPressed: _busy || _saving ? null : _openToolbox,
+                      icon: const Icon(Icons.tune_rounded),
+                    ),
+                    IconButton.filledTonal(
+                      tooltip: 'حفظ المشروع',
+                      onPressed: _busy || _saving ? null : _saveProject,
+                      icon: const Icon(Icons.save_outlined),
+                    ),
                   ],
                 ),
-                const SizedBox(height: 16),
-                OutlinedButton.icon(
-                  onPressed: () => _pickImage(source: ImageSource.camera),
-                  icon: const Icon(Icons.camera_alt_outlined),
-                  label: const Text('التقاط صورة بالكاميرا'),
-                ),
+                const SizedBox(height: 14),
+                _buildPromptBox(),
+                const SizedBox(height: 10),
+                Text(_status, textDirection: TextDirection.rtl,
+                  style: TextStyle(color: Colors.white.withValues(alpha: 0.48),
+                    fontSize: 11)),
               ],
-            ),
-            if (_busy || _saving)
-              Positioned.fill(
-                child: ColoredBox(
-                  color: Colors.black.withValues(alpha: 0.72),
-                  child: Center(child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const CircularProgressIndicator(color: _purple),
-                      const SizedBox(height: 14),
-                      Text(_saving ? 'جاري حفظ الصورة...' : 'جاري تنفيذ الأمر...'),
-                    ],
-                  )),
-                ),
+            ],
+          ),
+          if (_busy || _saving)
+            Positioned.fill(
+              child: ColoredBox(
+                color: Colors.black.withValues(alpha: 0.72),
+                child: Center(child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const CircularProgressIndicator(color: _purple),
+                    const SizedBox(height: 14),
+                    Text(_saving ? 'جاري حفظ الصورة...' : 'جاري تنفيذ الأمر...'),
+                  ],
+                )),
               ),
-          ]),
-        ),
-      );
+            ),
+        ],
+      ),
+    ),
+  );
+
 }
 
 

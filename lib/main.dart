@@ -1210,7 +1210,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
                 (label: 'بارز', command: 'طبّق تأثير بارز', icon: Icons.texture_rounded),
                 (label: 'رسم بالقلم', command: 'حوّل الصورة إلى رسم بالقلم', icon: Icons.draw_rounded),
                 (label: 'إبراز الحواف', command: 'أبرز حواف الصورة', icon: Icons.auto_fix_high_rounded),
-              ], sheetContext),
+              ]),
               const SizedBox(height: 18),
               const Text('التحويل والاتجاه',
                 style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFFD7C4FF))),

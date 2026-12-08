@@ -38,7 +38,10 @@ void main() {
   });
 
   test('new offline transforms return valid images', () {
-    for (final operation in <String>['rotate180', 'rotate270', 'flipVertical', 'invert']) {
+    for (final operation in <String>[
+      'rotate180', 'rotate270', 'flipVertical', 'invert',
+      'blur', 'vignette', 'pixelate', 'emboss', 'edges', 'sketch',
+    ]) {
       final output = ImageProcessor.process(
         fixture(),
         <String, Object?>{'operation': operation},

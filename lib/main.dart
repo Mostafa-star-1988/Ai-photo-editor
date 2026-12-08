@@ -1477,20 +1477,28 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
     final canvas = Canvas(recorder, Rect.fromLTWH(
       0, 0, dimensions.width.toDouble(), dimensions.height.toDouble(),
     ));
-    canvas.scale(
-      dimensions.width / designWidth,
-      dimensions.height / designHeight,
-    );
     final background = Paint()
       ..shader = ui.Gradient.linear(
-        const Offset(0, 0),
-        const Offset(designWidth, designHeight),
+        Offset.zero,
+        Offset(dimensions.width.toDouble(), dimensions.height.toDouble()),
         [preset.start, preset.end],
       );
     canvas.drawRect(
-      const Rect.fromLTWH(0, 0, designWidth, designHeight),
+      Rect.fromLTWH(0, 0, dimensions.width.toDouble(), dimensions.height.toDouble()),
       background,
     );
+    // Keep the artwork proportional. The selected export dimensions define
+    // the output canvas; the template content is uniformly fitted inside it.
+    final scale = math.min(
+      dimensions.width / designWidth,
+      dimensions.height / designHeight,
+    );
+    canvas.save();
+    canvas.translate(
+      (dimensions.width - designWidth * scale) / 2,
+      (dimensions.height - designHeight * scale) / 2,
+    );
+    canvas.scale(scale);
     final accent = Paint()..color = Colors.white.withValues(alpha: 0.10);
     canvas.drawCircle(const Offset(930, 180), 260, accent);
     canvas.drawCircle(const Offset(80, 1120), 330, accent);
@@ -1513,6 +1521,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
       const Rect.fromLTWH(105, 1150, 870, 55),
       fontSize: 24, color: Colors.white.withValues(alpha: 0.75),
       weight: FontWeight.w600, direction: TextDirection.ltr);
+    canvas.restore();
     final picture = recorder.endRecording();
     final image = await picture.toImage(dimensions.width, dimensions.height);
     final data = await image.toByteData(format: ui.ImageByteFormat.png);

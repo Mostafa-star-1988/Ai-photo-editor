@@ -58,6 +58,8 @@ class ImageProcessor {
           brightness: (options['brightness'] as num?)?.toDouble() ?? 1,
           contrast: (options['contrast'] as num?)?.toDouble() ?? 1,
           saturation: (options['saturation'] as num?)?.toDouble() ?? 1,
+          exposure: (options['exposure'] as num?)?.toDouble() ?? 0,
+          hue: (options['hue'] as num?)?.toDouble() ?? 0,
         ),
       _ => throw ArgumentError.value(
           operation, 'operation', 'Unknown image operation'),

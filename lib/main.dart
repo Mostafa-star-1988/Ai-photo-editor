@@ -1111,6 +1111,24 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
       completedLabel = 'تم عكس ألوان الصورة';
     }
 
+    } else if (_hasAny(command, ['تمويه', 'blur'])) {
+      operation = 'blur';
+      completedLabel = 'تم تطبيق تمويه ناعم على الصورة';
+    } else if (_hasAny(command, ['تظليل الأطراف', 'تظليل', 'vignette'])) {
+      operation = 'vignette';
+      completedLabel = 'تم إضافة تظليل احترافي للأطراف';
+    } else if (_hasAny(command, ['فسيفساء', 'pixelate', 'بكسلة'])) {
+      operation = 'pixelate';
+      completedLabel = 'تم تطبيق تأثير الفسيفساء';
+    } else if (_hasAny(command, ['تأثير بارز', 'بارز', 'emboss'])) {
+      operation = 'emboss';
+      completedLabel = 'تم تطبيق التأثير البارز';
+    } else if (_hasAny(command, ['رسم بالقلم', 'رسم', 'sketch'])) {
+      operation = 'sketch';
+      completedLabel = 'تم تحويل الصورة إلى رسم بالقلم';
+    } else if (_hasAny(command, ['أبرز حواف', 'الحواف', 'edges'])) {
+      operation = 'edges';
+      completedLabel = 'تم إبراز حواف الصورة';
     if (operation == null || completedLabel == null) return false;
 
     setState(() {
@@ -1147,53 +1165,112 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
 
   Future<void> _openFilters() async {
     if (_currentImageBytes == null) {
-      _message('اختر صورة أولًا لاستخدام الفلاتر');
+      _message('اختر صورة أولًا لاستخدام التأثيرات');
       return;
     }
     await showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
       isScrollControlled: true,
-      backgroundColor: _surface,
+      backgroundColor: const Color(0xFF1C1926),
       builder: (sheetContext) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(18, 8, 18, 24),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(18, 10, 18, 26),
           child: Column(
-            mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('الفلاتر والتأثيرات', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 6),
-              Text('تُطبّق على جهازك مباشرة دون رفع الصورة إلى الإنترنت.', style: TextStyle(color: Colors.white70, fontSize: 12)),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 9,
-                runSpacing: 9,
-                children: [
-                  for (final item in <({String label, String command, IconData icon})>[
-                    (label: 'أبيض وأسود', command: 'حوّل الصورة إلى أبيض وأسود', icon: Icons.tonality_rounded),
-                    (label: 'سيبيا', command: 'طبّق سيبيا', icon: Icons.filter_vintage_rounded),
-                    (label: 'ألوان أقوى', command: 'زود تشبع الألوان', icon: Icons.palette_outlined),
-                    (label: 'تباين', command: 'زود التباين', icon: Icons.contrast_rounded),
-                    (label: 'تفتيح', command: 'زود الإضاءة', icon: Icons.wb_sunny_outlined),
-                    (label: 'تغميق', command: 'قلل الإضاءة', icon: Icons.nightlight_outlined),
-                    (label: 'عكس الألوان', command: 'اعكس الألوان', icon: Icons.invert_colors_outlined),
-                    (label: 'انعكاس رأسي', command: 'اقلب رأسيًا', icon: Icons.flip_rounded),
-                  ])
-                    ActionChip(
-                      avatar: Icon(item.icon, size: 18, color: _purple),
-                      label: Text(item.label),
-                      onPressed: () {
-                        Navigator.pop(sheetContext);
-                        _runQuickOperation(item.command);
-                      },
-                    ),
-                ],
-              ),
+              const Text('التأثيرات الاحترافية',
+                style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 5),
+              const Text(
+                'اختر تأثيرًا لتطبيقه على الصورة. المعالجة تتم محليًا على الجهاز.',
+                textDirection: TextDirection.rtl,
+                style: TextStyle(color: Colors.white60, fontSize: 12)),
+              const SizedBox(height: 16),
+              const Text('الألوان والإضاءة',
+                style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFFD7C4FF))),
+              const SizedBox(height: 9),
+              _effectGrid(sheetContext, <({String label, String command, IconData icon})>[
+                (label: 'أبيض وأسود', command: 'حوّل الصورة إلى أبيض وأسود', icon: Icons.tonality_rounded),
+                (label: 'سيبيا', command: 'طبّق سيبيا', icon: Icons.filter_vintage_rounded),
+                (label: 'ألوان أقوى', command: 'زود تشبع الألوان', icon: Icons.palette_outlined),
+                (label: 'تباين', command: 'زود التباين', icon: Icons.contrast_rounded),
+                (label: 'تفتيح', command: 'زود الإضاءة', icon: Icons.wb_sunny_outlined),
+                (label: 'تغميق', command: 'قلل الإضاءة', icon: Icons.nightlight_outlined),
+                (label: 'عكس الألوان', command: 'اعكس الألوان', icon: Icons.invert_colors_outlined),
+              ], sheetContext),
+              const SizedBox(height: 18),
+              const Text('التأثيرات الإبداعية',
+                style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFFD7C4FF))),
+              const SizedBox(height: 9),
+              _effectGrid(sheetContext, <({String label, String command, IconData icon})>[
+                (label: 'تمويه ناعم', command: 'طبّق تمويه على الصورة', icon: Icons.blur_on_rounded),
+                (label: 'تظليل الأطراف', command: 'أضف تظليلًا للأطراف', icon: Icons.lens_blur_rounded),
+                (label: 'فسيفساء', command: 'طبّق تأثير الفسيفساء', icon: Icons.grid_on_rounded),
+                (label: 'بارز', command: 'طبّق تأثير بارز', icon: Icons.texture_rounded),
+                (label: 'رسم بالقلم', command: 'حوّل الصورة إلى رسم بالقلم', icon: Icons.draw_rounded),
+                (label: 'إبراز الحواف', command: 'أبرز حواف الصورة', icon: Icons.auto_fix_high_rounded),
+              ], sheetContext),
+              const SizedBox(height: 18),
+              const Text('التحويل والاتجاه',
+                style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFFD7C4FF))),
+              const SizedBox(height: 9),
+              _effectGrid(sheetContext, <({String label, String command, IconData icon})>[
+                (label: 'انعكاس أفقي', command: 'اعكس الصورة أفقيًا', icon: Icons.flip_rounded),
+                (label: 'انعكاس رأسي', command: 'اقلب رأسيًا', icon: Icons.flip_camera_android_rounded),
+                (label: 'دوران 90°', command: 'دور الصورة 90 درجة', icon: Icons.rotate_right_rounded),
+                (label: 'دوران 180°', command: 'دوران 180', icon: Icons.sync_rounded),
+                (label: 'دوران 270°', command: 'دوران 270', icon: Icons.rotate_left_rounded),
+              ], sheetContext),
             ],
           ),
         ),
       ),
+    );
+  }
+
+  Widget _effectGrid(
+    BuildContext sheetContext,
+    List<({String label, String command, IconData icon})> items,
+    BuildContext ignored,
+  ) {
+    return GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      itemCount: items.length,
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 3,
+        crossAxisSpacing: 9,
+        mainAxisSpacing: 9,
+        childAspectRatio: 1.05,
+      ),
+      itemBuilder: (context, index) {
+        final item = items[index];
+        return Material(
+          color: const Color(0xFF292435),
+          borderRadius: BorderRadius.circular(16),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(16),
+            onTap: () {
+              Navigator.pop(sheetContext);
+              _runQuickOperation(item.command);
+            },
+            child: Padding(
+              padding: const EdgeInsets.all(8),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(item.icon, color: _purple, size: 25),
+                  const SizedBox(height: 8),
+                  Text(item.label, textAlign: TextAlign.center,
+                    textDirection: TextDirection.rtl,
+                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 

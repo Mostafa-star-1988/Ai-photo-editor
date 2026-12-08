@@ -258,6 +258,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
         _redoStack.clear();
         _status = 'تم تحميل الصورة';
       });
+      await _openEditor();
     } catch (_) {
       _message('تعذر فتح الصورة. تحقق من صلاحية الوصول للصور.');
     }

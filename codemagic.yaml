@@ -5,8 +5,9 @@ workflows:
     instance_type: mac_mini_m2
 
     environment:
-      groups:
-        - AI_AUTH
+      vars:
+        AI_AUTH_ISSUER: "https://dev-v5eud6zqeoxe0gd8.us.auth0.com/"
+        AI_AUTH_AUDIENCE: "https://ai-photo-editor-api"
       flutter: stable
       xcode: latest
       cocoapods: default

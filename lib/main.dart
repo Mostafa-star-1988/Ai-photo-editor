@@ -1127,6 +1127,33 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
     } else if (_hasAny(command, ['أبرز حواف', 'الحواف', 'edges'])) {
       operation = 'edges';
       completedLabel = 'تم إبراز حواف الصورة';
+    } else if (_hasAny(command, ['gamma bright', 'جاما فاتح'])) {
+      operation = 'gammaBright';
+      completedLabel = 'تم تفتيح الدرجات المتوسطة';
+    } else if (_hasAny(command, ['gamma dark', 'جاما داكن'])) {
+      operation = 'gammaDark';
+      completedLabel = 'تم تعميق الدرجات اللونية';
+    } else if (_hasAny(command, ['exposure up', 'تعريض +'])) {
+      operation = 'exposureUp';
+      completedLabel = 'تم رفع التعريض';
+    } else if (_hasAny(command, ['exposure down', 'تعريض −'])) {
+      operation = 'exposureDown';
+      completedLabel = 'تم خفض التعريض';
+    } else if (_hasAny(command, ['hue warm', 'دفء اللون'])) {
+      operation = 'hueWarm';
+      completedLabel = 'تم إضافة دفء لوني';
+    } else if (_hasAny(command, ['hue cool', 'برودة اللون'])) {
+      operation = 'hueCool';
+      completedLabel = 'تم إضافة برودة لونية';
+    } else if (_hasAny(command, ['bleach'])) {
+      operation = 'bleach';
+      completedLabel = 'تم تطبيق تأثير Bleach Film';
+    } else if (_hasAny(command, ['solarize'])) {
+      operation = 'solarize';
+      completedLabel = 'تم تطبيق تأثير Solarize';
+    } else if (_hasAny(command, ['normalize', 'توازن تلقائي'])) {
+      operation = 'normalize';
+      completedLabel = 'تم تحسين توزيع درجات الإضاءة';
     }
 
     if (operation == null || completedLabel == null) return false;
@@ -1210,6 +1237,21 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
                 (label: 'بارز', command: 'طبّق تأثير بارز', icon: Icons.texture_rounded),
                 (label: 'رسم بالقلم', command: 'حوّل الصورة إلى رسم بالقلم', icon: Icons.draw_rounded),
                 (label: 'إبراز الحواف', command: 'أبرز حواف الصورة', icon: Icons.auto_fix_high_rounded),
+              ]),
+              const SizedBox(height: 18),
+              const Text('التحكم اللوني المتقدم',
+                style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFFD7C4FF))),
+              const SizedBox(height: 9),
+              _effectGrid(sheetContext, <({String label, String command, IconData icon})>[
+                (label: 'جاما فاتح', command: 'gamma bright', icon: Icons.light_mode_outlined),
+                (label: 'جاما داكن', command: 'gamma dark', icon: Icons.dark_mode_outlined),
+                (label: 'تعريض +', command: 'exposure up', icon: Icons.exposure_plus_1_rounded),
+                (label: 'تعريض −', command: 'exposure down', icon: Icons.exposure_minus_1_rounded),
+                (label: 'دفء اللون', command: 'hue warm', icon: Icons.wb_twilight_rounded),
+                (label: 'برودة اللون', command: 'hue cool', icon: Icons.ac_unit_rounded),
+                (label: 'Bleach Film', command: 'bleach', icon: Icons.movie_filter_outlined),
+                (label: 'Solarize', command: 'solarize', icon: Icons.sunny_snowing),
+                (label: 'توازن تلقائي', command: 'normalize', icon: Icons.auto_fix_high_rounded),
               ]),
               const SizedBox(height: 18),
               const Text('التحويل والاتجاه',

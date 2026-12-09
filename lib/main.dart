@@ -1229,13 +1229,29 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('التأثيرات الاحترافية',
-                style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 5),
-              const Text(
-                'اختر تأثيرًا لتطبيقه على الصورة. المعالجة تتم محليًا على الجهاز.',
-                textDirection: TextDirection.rtl,
-                style: TextStyle(color: Colors.white60, fontSize: 12)),
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: const [
+                        Text('التأثيرات الاحترافية',
+                          style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold)),
+                        SizedBox(height: 5),
+                        Text(
+                          'اختر تأثيرًا لتطبيقه على الصورة. المعالجة تتم محليًا على الجهاز.',
+                          textDirection: TextDirection.rtl,
+                          style: TextStyle(color: Colors.white60, fontSize: 12)),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'إغلاق الأدوات',
+                    onPressed: () => Navigator.of(sheetContext).pop(),
+                    icon: const Icon(Icons.close_rounded),
+                  ),
+                ],
+              ),
               const SizedBox(height: 16),
               const Text('الألوان والإضاءة',
                 style: TextStyle(fontWeight: FontWeight.bold, color: Color(0xFFD7C4FF))),
@@ -2113,12 +2129,28 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
                   decoration: BoxDecoration(color: Colors.white24,
                     borderRadius: BorderRadius.circular(8)))),
                 const SizedBox(height: 16),
-                const Text('كل أدوات التحرير', textDirection: TextDirection.rtl,
-                  style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold)),
-                const SizedBox(height: 5),
-                const Text('كل وظيفة في مكان واحد بدون أدوات مكررة',
-                  textDirection: TextDirection.rtl,
-                  style: TextStyle(color: Colors.white54, fontSize: 12)),
+                Row(
+                  children: [
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('كل أدوات التحرير', textDirection: TextDirection.rtl,
+                            style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold)),
+                          SizedBox(height: 5),
+                          Text('كل وظيفة في مكان واحد بدون أدوات مكررة',
+                            textDirection: TextDirection.rtl,
+                            style: TextStyle(color: Colors.white54, fontSize: 12)),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'إغلاق الأدوات',
+                      onPressed: () => Navigator.of(sheetContext).pop(),
+                      icon: const Icon(Icons.close_rounded),
+                    ),
+                  ],
+                ),
                 const SizedBox(height: 14),
                 section('تحرير الصورة', [
                   item(Icons.tune_rounded, 'المحرر اليدوي',

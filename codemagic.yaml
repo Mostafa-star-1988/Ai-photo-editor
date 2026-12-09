@@ -7,6 +7,8 @@ workflows:
     environment:
       vars:
         AI_AUTH_ISSUER: "https://dev-v5eud6zqeoxe0gd8.us.auth0.com/"
+        AI_AUTH_CLIENT_ID: "UjB0QhHvb5WVcT2Th42qmsoYPE7UCzGS"
+        AI_AUTH_REDIRECT_URI: "com.mostafastar.aiphotoeditor:/oauthredirect"
         AI_AUTH_AUDIENCE: "https://ai-photo-editor-api"
       flutter: stable
       xcode: latest
@@ -59,7 +61,7 @@ workflows:
           export AI_BACKEND_URL
           AI_AUTH_ISSUER="${AI_AUTH_ISSUER:-https://dev-v5eud6zqeoxe0gd8.us.auth0.com/}"
           export AI_AUTH_ISSUER
-          AI_AUTH_CLIENT_ID="${AI_AUTH_CLIENT_ID:-3H2zcJDI74CuqkvyXi3Wumjo6ILkS645}"
+          AI_AUTH_CLIENT_ID="${AI_AUTH_CLIENT_ID:-UjB0QhHvb5WVcT2Th42qmsoYPE7UCzGS}"
           export AI_AUTH_CLIENT_ID
           AI_AUTH_AUDIENCE="${AI_AUTH_AUDIENCE:-https://ai-photo-editor-api}"
           export AI_AUTH_AUDIENCE

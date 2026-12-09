@@ -2373,9 +2373,12 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
       ],
     ),
     body: SafeArea(
-      child: Stack(
+      child: Column(
         children: [
-          ListView(
+          Expanded(
+            child: Stack(
+              children: [
+                ListView(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
             children: [
               if (_currentImageBytes == null) ...[
@@ -2471,38 +2474,38 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
                   style: TextStyle(color: Colors.white.withValues(alpha: 0.48),
                     fontSize: 11)),
               ],
-              const SizedBox(height: 20),
-              const Center(
-                child: Padding(
-                  padding: EdgeInsets.only(bottom: 8),
-                  child: Text(
-                    'تصميم التطبيق بواسطة Mostafa Mohamed',
-                    textDirection: TextDirection.rtl,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: Colors.white38,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ),
-              ),
             ],
           ),
-          if (_busy || _saving)
-            Positioned.fill(
-              child: ColoredBox(
-                color: Colors.black.withValues(alpha: 0.72),
-                child: Center(child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const CircularProgressIndicator(color: _purple),
-                    const SizedBox(height: 14),
-                    Text(_saving ? 'جاري حفظ الصورة...' : 'جاري تنفيذ الأمر...'),
-                  ],
-                )),
+                if (_busy || _saving)
+                  Positioned.fill(
+                    child: ColoredBox(
+                      color: Colors.black.withValues(alpha: 0.72),
+                      child: Center(child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const CircularProgressIndicator(color: _purple),
+                          const SizedBox(height: 14),
+                          Text(_saving ? 'جاري حفظ الصورة...' : 'جاري تنفيذ الأمر...'),
+                        ],
+                      )),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(12, 8, 12, 12),
+            child: Text(
+              'تصميم التطبيق بواسطة Mostafa Mohamed',
+              textDirection: TextDirection.rtl,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: Colors.white38,
+                fontSize: 11,
+                fontWeight: FontWeight.w500,
               ),
             ),
+          ),
         ],
       ),
     ),

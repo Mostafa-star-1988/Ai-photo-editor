@@ -1,6 +1,11 @@
-# AI Studio — Flutter iOS
+# AI Photo Editor — Flutter iOS
 
-AI Studio is an iPhone-first photo editing and design app.
+AI Photo Editor is an iPhone-first photo editing and design app.
+
+**Developed by Mostafa Mohamed**  
+© 2026 Mostafa Mohamed. All rights reserved.
+
+The developer credit is displayed in the app's About dialog. Public seller/developer names on app stores are controlled by the verified store developer account.
 
 ## Current app capabilities
 
@@ -39,3 +44,12 @@ The repository includes unit tests for the local image processor and a widget sm
 ## Remaining development
 
 The built-in presets are starter canvases, not a full Canva template library. The design canvas now supports independently editable text and image overlays, with their positions and content saved in project metadata and flattened for export or AI requests. The included Node backend provides the authenticated server-side image-edit endpoint. A Render Blueprint is included at `render.yaml`; deploy it only after creating the Auth0 API and Native application, then add the provider and OIDC secrets in Render. Before public launch, configure shared rate limiting/quotas, monitoring, and billing controls. The current layer system is a foundation, not yet a complete Canva-grade layer stack with arbitrary vector shapes, masks, blend modes, and shape layers, masks, blend modes, and advanced selection/transform handles.
+
+
+## Developer identity
+
+- Product name: AI Photo Editor
+- Developer display name: Mostafa Mohamed
+- Copyright notice: © 2026 Mostafa Mohamed. All rights reserved.
+
+These project credits do not replace the legal developer/seller identity configured in the Apple App Store or Google Play developer account.

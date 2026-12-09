@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ai_photo_editor/main.dart';
 
 void main() {
-  testWidgets('AI Photo Editor home screen renders the redesigned entry point',
+  testWidgets('AI Photo Editor home screen shows the designer credit at the bottom',
       (tester) async {
     await tester.pumpWidget(const AIPhotoEditorApp());
 
@@ -12,18 +12,17 @@ void main() {
     expect(find.text('فتح صورة'), findsOneWidget);
     expect(find.text('القوالب'), findsOneWidget);
     expect(find.text('مشاريعي المحفوظة'), findsOneWidget);
+    expect(find.text('تصميم التطبيق بواسطة Mostafa Mohamed'), findsOneWidget);
   });
 
-  testWidgets('About dialog displays the confirmed developer attribution',
+  testWidgets('developer credit is not shown in an About dialog',
       (tester) async {
     await tester.pumpWidget(const AIPhotoEditorApp());
 
     await tester.tap(find.byType(PopupMenuButton<String>));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('حول التطبيق والمطوّر'));
-    await tester.pumpAndSettle();
 
+    expect(find.text('حول التطبيق والمطوّر'), findsNothing);
     expect(find.text('Mostafa Mohamed'), findsOneWidget);
-    expect(find.textContaining('© 2026 Mostafa Mohamed'), findsOneWidget);
   });
 }

@@ -1,3 +1,4 @@
+// Copyright (c) 2026 Mostafa Mohamed. All rights reserved.
 import 'dart:typed_data';
 import 'dart:math' as math;
 import 'dart:convert';
@@ -31,7 +32,7 @@ class AIPhotoEditorApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) => MaterialApp(
         debugShowCheckedModeBanner: false,
-        title: 'AI Studio',
+        title: 'AI Photo Editor',
         theme: ThemeData(
           brightness: Brightness.dark,
           scaffoldBackgroundColor: const Color(0xFF111018),
@@ -2357,6 +2358,17 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
               _openTemplates();
             } else if (value == 'project') {
               _saveProject();
+            } else if (value == 'about') {
+              showAboutDialog(
+                context: context,
+                applicationName: 'AI Photo Editor',
+                applicationVersion: '1.0.0',
+                applicationLegalese: 'Developed by Mostafa Mohamed\\n© 2026 Mostafa Mohamed. All rights reserved.',
+                children: const [
+                  SizedBox(height: 12),
+                  Text('أداة لتحرير الصور والتصميم بمساعدة الذكاء الاصطناعي.'),
+                ],
+              );
             }
           },
           itemBuilder: (context) => [
@@ -2366,6 +2378,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
             ),
             const PopupMenuItem(value: 'templates', child: Text('قوالب التصميم')),
             const PopupMenuItem(value: 'project', child: Text('حفظ المشروع')),
+            const PopupMenuItem(value: 'about', child: Text('حول التطبيق والمطوّر')),
           ],
         ),
         const SizedBox(width: 4),

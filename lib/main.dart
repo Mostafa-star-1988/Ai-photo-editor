@@ -2363,9 +2363,11 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
                 context: context,
                 applicationName: 'AI Photo Editor',
                 applicationVersion: '1.0.0',
-                applicationLegalese: 'Developed by Mostafa Mohamed\n© 2026 Mostafa Mohamed. All rights reserved.',
+                applicationLegalese: '© 2026 Mostafa Mohamed. All rights reserved.',
                 children: const [
                   SizedBox(height: 12),
+                  Text('Mostafa Mohamed'),
+                  SizedBox(height: 6),
                   Text('أداة لتحرير الصور والتصميم بمساعدة الذكاء الاصطناعي.'),
                 ],
               );

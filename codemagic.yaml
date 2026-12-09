@@ -1,6 +1,6 @@
 workflows:
   ios-ipa-unsigned:
-    name: AI Studio - iOS IPA
+    name: AI Photo Editor - iOS IPA
     max_build_duration: 60
     instance_type: mac_mini_m2
 
@@ -34,7 +34,7 @@ workflows:
           flutter create --platforms=ios --project-name ai_photo_editor --org com.mostafastar --no-pub .
           # Use an Apple-safe bundle identifier (no underscore).
           sed -i '' 's/com\.mostafastar\.ai_photo_editor/com.mostafastar.aiphotoeditor/g' ios/Runner.xcodeproj/project.pbxproj
-          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName AI Studio" ios/Runner/Info.plist || /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string AI Studio" ios/Runner/Info.plist
+          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName AI Photo Editor" ios/Runner/Info.plist || /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string AI Photo Editor" ios/Runner/Info.plist
           # Register the scheme from the exact redirect URI used by the OIDC client.
           AI_AUTH_REDIRECT_URI_VALUE="${AI_AUTH_REDIRECT_URI:-com.mostafastar.aiphotoeditor:/oauthredirect}"
           AI_AUTH_REDIRECT_SCHEME_VALUE="${AI_AUTH_REDIRECT_URI_VALUE%%:*}"
@@ -114,7 +114,7 @@ workflows:
           set -e
           AI_BACKEND_URL_VALUE="${AI_BACKEND_URL:-https://ai-photo-editor-api.p27cjt27s5.workers.dev/image-edit}"
           AI_AUTH_ISSUER_VALUE="${AI_AUTH_ISSUER:-https://dev-v5eud6zqeoxe0gd8.us.auth0.com/}"
-          AI_AUTH_CLIENT_ID_VALUE="${AI_AUTH_CLIENT_ID:-3H2zcJDI74CuqkvyXi3Wumjo6ILkS645}"
+          AI_AUTH_CLIENT_ID_VALUE="${AI_AUTH_CLIENT_ID:-UjB0QhHvb5WVcT2Th42qmsoYPE7UCzGS}"
           AI_AUTH_REDIRECT_URI_VALUE="${AI_AUTH_REDIRECT_URI:-com.mostafastar.aiphotoeditor:/oauthredirect}"
           AI_AUTH_AUDIENCE_VALUE="${AI_AUTH_AUDIENCE:-https://ai-photo-editor-api}"
           AI_AUTH_SCOPES_VALUE="${AI_AUTH_SCOPES:-openid,profile,email,offline_access}"

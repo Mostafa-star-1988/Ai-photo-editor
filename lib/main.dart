@@ -2321,7 +2321,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
       title: const Row(children: [
-        Icon(Icons.auto_awesome, color: _purple),
+        Image.asset('assets/app_icon.png', width: 30, height: 30, fit: BoxFit.contain),
         SizedBox(width: 9),
         Text('AI Photo Editor',
           style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
@@ -2358,19 +2358,6 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
               _openTemplates();
             } else if (value == 'project') {
               _saveProject();
-            } else if (value == 'about') {
-              showAboutDialog(
-                context: context,
-                applicationName: 'AI Photo Editor',
-                applicationVersion: '1.0.0',
-                applicationLegalese: '© 2026 Mostafa Mohamed. All rights reserved.',
-                children: const [
-                  SizedBox(height: 12),
-                  Text('Mostafa Mohamed'),
-                  SizedBox(height: 6),
-                  Text('أداة لتحرير الصور والتصميم بمساعدة الذكاء الاصطناعي.'),
-                ],
-              );
             }
           },
           itemBuilder: (context) => [
@@ -2380,7 +2367,6 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
             ),
             const PopupMenuItem(value: 'templates', child: Text('قوالب التصميم')),
             const PopupMenuItem(value: 'project', child: Text('حفظ المشروع')),
-            const PopupMenuItem(value: 'about', child: Text('حول التطبيق والمطوّر')),
           ],
         ),
         const SizedBox(width: 4),
@@ -2485,6 +2471,22 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
                   style: TextStyle(color: Colors.white.withValues(alpha: 0.48),
                     fontSize: 11)),
               ],
+              const SizedBox(height: 20),
+              const Center(
+                child: Padding(
+                  padding: EdgeInsets.only(bottom: 8),
+                  child: Text(
+                    'تصميم التطبيق بواسطة Mostafa Mohamed',
+                    textDirection: TextDirection.rtl,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Colors.white38,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+              ),
             ],
           ),
           if (_busy || _saving)

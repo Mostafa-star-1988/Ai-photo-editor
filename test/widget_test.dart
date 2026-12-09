@@ -15,7 +15,7 @@ void main() {
     expect(find.text('تصميم التطبيق بواسطة Mostafa Mohamed'), findsOneWidget);
   });
 
-  testWidgets('developer credit is not shown in an About dialog',
+  testWidgets('designer credit stays on the home screen, not in the account menu',
       (tester) async {
     await tester.pumpWidget(const AIPhotoEditorApp());
 
@@ -23,6 +23,6 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('حول التطبيق والمطوّر'), findsNothing);
-    expect(find.text('Mostafa Mohamed'), findsOneWidget);
+    expect(find.text('تصميم التطبيق بواسطة Mostafa Mohamed'), findsOneWidget);
   });
 }

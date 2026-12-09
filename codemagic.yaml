@@ -91,6 +91,7 @@ workflows:
           set -e
           flutter clean
           flutter pub get
+          dart run flutter_launcher_icons
 
       - name: Configure iOS permissions
         script: |

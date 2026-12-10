@@ -2431,14 +2431,14 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
                   ),
                 ),
                 const SizedBox(height: 18),
-                _buildPreview(),
-                const SizedBox(height: 18),
                 _featureTile(
                   icon: Icons.folder_open_rounded,
                   title: 'مشاريعي المحفوظة',
                   subtitle: 'تابع تصميماتك السابقة',
                   onTap: _openProjectLibrary,
                 ),
+                const SizedBox(height: 18),
+                _buildPreview(),
               ] else ...[
                 Row(
                   textDirection: TextDirection.rtl,

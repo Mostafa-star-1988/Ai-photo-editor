@@ -2320,10 +2320,10 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: const Row(children: [
+      title: Row(children: [
         Image.asset('assets/app_icon.png', width: 30, height: 30, fit: BoxFit.contain),
-        SizedBox(width: 9),
-        Text('AI Photo Editor',
+        const SizedBox(width: 9),
+        const Text('AI Photo Editor',
           style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
       ]),
       actions: [

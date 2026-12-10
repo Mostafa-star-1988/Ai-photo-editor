@@ -2379,6 +2379,9 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
             child: Stack(
               children: [
                 ListView(
+            // Build the complete home content so key sections are available
+            // to accessibility and widget tests even when below the fold.
+            cacheExtent: 2000,
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
             children: [
               if (_currentImageBytes == null) ...[

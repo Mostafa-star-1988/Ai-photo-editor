@@ -23,13 +23,11 @@ Never put an API token, Auth0 client secret, or other private credential in Flut
 
 - Route: `POST /image-edit`
 - Content type: `multipart/form-data`
-- Fields: `prompt`, `image` (PNG), and `mask` (PNG)
+- Fields: `prompt` and `image` (PNG reference smaller than 512x512). The mask is kept on-device.
 - Authorization: `Bearer <Auth0 access token>`
-- Response: PNG bytes.
-- The app's transparent mask pixels are treated as the editable region; protected pixels remain from the original.
-- The source and mask must have identical dimensions and the mask must contain alpha.
-- Current Worker implementation caps input images at 3 megapixels to stay within serverless memory limits.
-- The model input is resized to less than 512x512 while retaining aspect ratio; the returned result is composited back into the selected area at the original dimensions.
+- Response: generated PNG or JPEG bytes.
+- Flutter resizes a reference copy to less than 512x512 while retaining aspect ratio; the original flattened image and transparent selection mask stay on-device.
+- Flutter composites the generated result locally. Transparent mask pixels are editable; opaque mask pixels are preserved from the original.
 
 ## Usage and billing
 

@@ -1414,11 +1414,11 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
       final referenceWidth = math.max(
         1,
         (orientedReference.width * referenceScale).round(),
-      );
+      ).toInt();
       final referenceHeight = math.max(
         1,
         (orientedReference.height * referenceScale).round(),
-      );
+      ).toInt();
       final referenceImage = referenceScale < 1.0
           ? img.copyResize(
               orientedReference,

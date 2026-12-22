@@ -47,6 +47,14 @@ if (authIssuer && authAudience && jwksUrl) {
 }
 
 const aiAuthReady = Boolean(remoteJwks && authIssuer && authAudience) && !authConfigurationError;
+const cloudflareAccountId = process.env.CLOUDFLARE_ACCOUNT_ID || "";
+const cloudflareApiToken = process.env.CLOUDFLARE_API_TOKEN || "";
+const cloudflareImageModel = process.env.CLOUDFLARE_IMAGE_MODEL ||
+  "@cf/black-forest-labs/flux-2-klein-4b";
+const supportedImageModels = new Set(["@cf/black-forest-labs/flux-2-klein-4b"]);
+const aiProviderReady = Boolean(cloudflareAccountId && cloudflareApiToken &&
+  supportedImageModels.has(cloudflareImageModel));
+
 if (authConfigurationError) {
   console.error("AI authentication configuration is invalid:", authConfigurationError);
 }
@@ -104,6 +112,10 @@ function hasPngSignature(buffer) {
     buffer.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
 }
 
+function modelDimension(value) {
+  return Math.min(1920, Math.max(256, Math.round(value / 64) * 64));
+}
+
 const rateWindowMs = readPositiveInteger("AI_RATE_WINDOW_MS", 15 * 60 * 1000, 24 * 60 * 60 * 1000);
 const rateLimitCount = readPositiveInteger("AI_RATE_LIMIT", 5, 100);
 const imageEditLimiter = rateLimit({
@@ -131,7 +143,8 @@ const upload = multer({
 
 app.get("/health", (_req, res) => res.json({
   status: "ok",
-  ai_enabled: aiAuthReady && Boolean(process.env.OPENAI_API_KEY)
+  ai_enabled: aiAuthReady && aiProviderReady,
+  provider: "cloudflare-workers-ai"
 }));
 
 app.post(
@@ -142,13 +155,15 @@ app.post(
   upload.fields([{ name: "image", maxCount: 1 }, { name: "mask", maxCount: 1 }]),
   async (req, res) => {
     try {
-      if (!process.env.OPENAI_API_KEY) {
-        return res.status(503).json({ error: "Image editing provider is not configured." });
+      if (!aiProviderReady) {
+        return res.status(503).json({ error: "Cloudflare Workers AI is not configured." });
       }
+
       const prompt = String(req.body.prompt || "").trim();
       if (!prompt || prompt.length > 2000) {
         return res.status(400).json({ error: "Prompt is required and must be at most 2000 characters." });
       }
+
       const sourceFile = req.files?.image?.[0];
       const maskFile = req.files?.mask?.[0];
       if (!sourceFile || !maskFile) {
@@ -156,9 +171,10 @@ app.post(
       }
       if (sourceFile.mimetype !== "image/png" ||
           !hasValidImageSignature(sourceFile.buffer, sourceFile.mimetype)) {
-        return res.status(415).json({ error: "The source image must be a valid PNG when using a transparent PNG selection mask." });
+        return res.status(415).json({ error: "The source image must be a valid PNG." });
       }
-      if (!hasValidImageSignature(maskFile.buffer, "image/png") ||
+      if (maskFile.mimetype !== "image/png" ||
+          !hasValidImageSignature(maskFile.buffer, "image/png") ||
           maskFile.buffer.length >= 4 * 1024 * 1024) {
         return res.status(415).json({ error: "The selection mask must be a PNG smaller than 4 MB." });
       }
@@ -167,80 +183,105 @@ app.post(
         sharp(sourceFile.buffer, { limitInputPixels: 16777216 }).metadata(),
         sharp(maskFile.buffer, { limitInputPixels: 16777216 }).metadata()
       ]);
-      if (!sourceMetadata.width || !sourceMetadata.height ||
-          !maskMetadata.width || !maskMetadata.height ||
-          sourceMetadata.width !== maskMetadata.width ||
-          sourceMetadata.height !== maskMetadata.height ||
-          sourceMetadata.width * sourceMetadata.height > 16777216 ||
-          !maskMetadata.hasAlpha) {
+      const width = sourceMetadata.width;
+      const height = sourceMetadata.height;
+      if (!width || !height || !maskMetadata.width || !maskMetadata.height ||
+          width !== maskMetadata.width || height !== maskMetadata.height ||
+          width * height > 16777216 || !maskMetadata.hasAlpha) {
         return res.status(400).json({
           error: "The selection mask must have an alpha channel and exactly match the source image dimensions."
         });
       }
 
-      const form = new FormData();
-      const imageQuality = process.env.OPENAI_IMAGE_QUALITY || "high";
-      if (!["low", "medium", "high"].includes(imageQuality)) {
-        return res.status(500).json({ error: "Image quality configuration is invalid." });
-      }
-      const imageModel = process.env.OPENAI_IMAGE_MODEL || "gpt-image-1.5";
-      form.append("model", imageModel);
-      if (imageModel === "gpt-image-1.5") {
-        form.append("input_fidelity", "high");
-      }
-      const editingInstructions = [
-        "Understand the user's request in Arabic (including Egyptian colloquial Arabic), Modern Standard Arabic, or English.",
-        "Interpret short prompts and single words as image-editing intents when reasonably clear: for example, 'غروب' means create a sunset atmosphere, 'سينمائي' means apply cinematic color and lighting, and 'بدلة' means change the visible outfit to a suitable formal suit.",
-        "For a vague but actionable style word, apply a tasteful, coherent interpretation to the image instead of asking the user to write a technical prompt.",
-        "For a request that genuinely cannot be inferred from the image or text, make the smallest reasonable edit rather than inventing unrelated objects or changing the subject.",
-        "Create a polished, photorealistic result with coherent perspective, natural textures, clean edges, and consistent lighting.",
-        "Preserve the person's recognizable identity, facial features, pose, and body proportions unless a permitted artistic transformation is explicitly requested.",
-        "For outfit changes, replace the requested garments with realistic fully clothed fashion while preserving the person's identity and natural anatomy.",
-        "Do not change anything outside the transparent editable area of the supplied mask; preserve all protected image content exactly.",
-        "Blend edited pixels naturally with the original image."
-      ].join(" ");
-      form.append("prompt", editingInstructions + " User request: " + prompt);
-      form.append("size", "auto");
-      form.append("quality", imageQuality);
-      form.append("output_format", "png");
-      form.append(
-        "image[]",
-        new Blob([sourceFile.buffer], { type: sourceFile.mimetype }),
-        "source-image"
-      );
-      form.append(
-        "mask",
-        new Blob([maskFile.buffer], { type: "image/png" }),
-        "selection-mask.png"
-      );
+      // FLUX.2 klein accepts reference images smaller than 512x512. Keep the
+      // original aspect ratio and composite the generated result through the
+      // transparent selection area locally, because the model has no mask input.
+      const modelInput = await sharp(sourceFile.buffer, { limitInputPixels: 16777216 })
+        .resize({ width: 511, height: 511, fit: "inside", withoutEnlargement: true })
+        .png()
+        .toBuffer();
+      const modelInputMetadata = await sharp(modelInput).metadata();
+      const outputWidth = modelDimension(modelInputMetadata.width || 511);
+      const outputHeight = modelDimension(modelInputMetadata.height || 511);
 
-      const upstream = await fetch("https://api.openai.com/v1/images/edits", {
+      const editingInstructions = [
+        "Edit the supplied reference image according to the user's request.",
+        "Understand Arabic, Egyptian colloquial Arabic, Modern Standard Arabic, and English.",
+        "Interpret short style requests naturally when the intent is clear.",
+        "Preserve the original subject, recognizable identity, composition, pose, and important details unless the user explicitly requests a change.",
+        "Create a coherent, polished, photorealistic result with natural lighting, textures, perspective, and edges.",
+        "Do not add unrelated objects or change parts of the scene without a reason in the user's request.",
+        "The server will apply the result only inside the user's selected transparent mask area."
+      ].join(" ");
+      const form = new FormData();
+      form.append("prompt", editingInstructions + " User request: " + prompt);
+      form.append("input_image_0", new Blob([modelInput], { type: "image/png" }), "reference.png");
+      form.append("width", String(outputWidth));
+      form.append("height", String(outputHeight));
+
+      const endpoint = "https://api.cloudflare.com/client/v4/accounts/" +
+        encodeURIComponent(cloudflareAccountId) + "/ai/run/" + encodeURIComponent(cloudflareImageModel);
+      const upstream = await fetch(endpoint, {
         method: "POST",
-        headers: { Authorization: "Bearer " + process.env.OPENAI_API_KEY },
+        headers: { Authorization: "Bearer " + cloudflareApiToken },
         body: form,
         signal: AbortSignal.timeout(110000)
       });
 
       if (!upstream.ok) {
-        // Do not forward provider response bodies, which may contain internal details.
-        return res.status(upstream.status === 429 ? 429 : 502).json({
-          error: "The image provider could not complete this request."
-        });
+        // Do not forward provider bodies or account details to the mobile client.
+        if (upstream.status === 429) {
+          return res.status(429).json({
+            error: "Cloudflare AI is temporarily unavailable or the free daily allowance has been used."
+          });
+        }
+        return res.status(502).json({ error: "The image provider could not complete this request." });
       }
 
       const payload = await upstream.json().catch(() => ({}));
-      const encoded = payload?.data?.[0]?.b64_json;
-      if (typeof encoded !== "string" || encoded.length === 0 || encoded.length > 28 * 1024 * 1024) {
-        return res.status(502).json({ error: "Image provider returned an invalid image." });
+      const encoded = payload?.result?.image;
+      if (typeof encoded !== "string" || encoded.length === 0 || encoded.length > 32 * 1024 * 1024) {
+        return res.status(502).json({ error: "Cloudflare returned an invalid image." });
       }
-      const image = Buffer.from(encoded, "base64");
-      if (!hasPngSignature(image) || image.length > 20 * 1024 * 1024) {
-        return res.status(502).json({ error: "Image provider returned an invalid image." });
+
+      const generatedImage = Buffer.from(encoded, "base64");
+      if (generatedImage.length === 0 || generatedImage.length > 24 * 1024 * 1024) {
+        return res.status(502).json({ error: "Cloudflare returned an invalid image." });
       }
+
+      const generatedAtSourceSize = await sharp(generatedImage, { limitInputPixels: 16777216 })
+        .resize(width, height, { fit: "fill" })
+        .png()
+        .toBuffer();
+
+      // In the app's mask format, transparent pixels are editable. Invert the
+      // alpha channel to create a compositing alpha: selected=opaque, protected=transparent.
+      const editableAlpha = await sharp(maskFile.buffer)
+        .extractChannel(3)
+        .negate()
+        .raw()
+        .toBuffer();
+      const whiteRgb = await sharp({
+        create: { width, height, channels: 3, background: { r: 255, g: 255, b: 255 } }
+      }).png().toBuffer();
+      const editableMaskRgba = await sharp(whiteRgb)
+        .joinChannel({ input: editableAlpha, raw: { width, height, channels: 1 } })
+        .png()
+        .toBuffer();
+
+      const generatedSelection = await sharp(generatedAtSourceSize)
+        .composite([{ input: editableMaskRgba, blend: "dest-in" }])
+        .png()
+        .toBuffer();
+      const finalImage = await sharp(sourceFile.buffer, { limitInputPixels: 16777216 })
+        .composite([{ input: generatedSelection, left: 0, top: 0, blend: "over" }])
+        .png()
+        .toBuffer();
+
       res.set("Content-Type", "image/png");
       res.set("Cache-Control", "no-store");
       res.set("X-Content-Type-Options", "nosniff");
-      return res.status(200).send(image);
+      return res.status(200).send(finalImage);
     } catch (error) {
       if (error?.name === "TimeoutError" || error?.name === "AbortError") {
         return res.status(504).json({ error: "Image provider timed out. Please try again." });
@@ -268,5 +309,8 @@ app.listen(port, "0.0.0.0", () => {
   console.log("AI Studio image backend listening on " + port);
   if (!aiAuthReady) {
     console.warn("AI editing is disabled: configure AUTH_JWKS_URL, AUTH_ISSUER, and AUTH_AUDIENCE.");
+  }
+  if (!aiProviderReady) {
+    console.warn("AI editing is disabled: configure CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN.");
   }
 });

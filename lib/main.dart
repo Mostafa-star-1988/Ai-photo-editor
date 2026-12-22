@@ -1400,22 +1400,35 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
       _status = 'جاري تنفيذ أمر الذكاء الاصطناعي...';
     });
     try {
-      final aiInputBytes = imageBytes;
-      String imageSubtype = 'jpeg';
-      String imageExtension = 'jpg';
-      if (aiInputBytes.length >= 12 &&
-          aiInputBytes[0] == 0x89 &&
-          aiInputBytes[1] == 0x50 &&
-          aiInputBytes[2] == 0x4E &&
-          aiInputBytes[3] == 0x47) {
-        imageSubtype = 'png';
-        imageExtension = 'png';
-      } else if (aiInputBytes.length >= 12 &&
-          String.fromCharCodes(aiInputBytes.sublist(0, 4)) == 'RIFF' &&
-          String.fromCharCodes(aiInputBytes.sublist(8, 12)) == 'WEBP') {
-        imageSubtype = 'webp';
-        imageExtension = 'webp';
+      // Keep the full-resolution image and mask on-device. Only send a
+      // small PNG reference to FLUX.2 Klein (reference dimensions < 512px).
+      final decodedReference = img.decodeImage(aiInputBytes);
+      if (decodedReference == null) {
+        throw Exception('تعذر تجهيز الصورة لإرسالها إلى نموذج AI');
       }
+      final orientedReference = img.bakeOrientation(decodedReference);
+      final referenceScale = math.min(
+        1.0,
+        511.0 / math.max(orientedReference.width, orientedReference.height),
+      );
+      final referenceWidth = math.max(
+        1,
+        (orientedReference.width * referenceScale).round(),
+      );
+      final referenceHeight = math.max(
+        1,
+        (orientedReference.height * referenceScale).round(),
+      );
+      final referenceImage = referenceScale < 1.0
+          ? img.copyResize(
+              orientedReference,
+              width: referenceWidth,
+              height: referenceHeight,
+              interpolation: img.Interpolation.average,
+            )
+          : orientedReference;
+      final referenceBytes = Uint8List.fromList(img.encodePng(referenceImage));
+
       final accessToken = await AiAuthService.instance.getAccessToken();
       if (accessToken == null || accessToken.isEmpty) {
         if (mounted) {
@@ -1427,20 +1440,14 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
       final request = http.MultipartRequest('POST', endpoint)
         ..headers['Authorization'] = 'Bearer $accessToken'
         ..fields['prompt'] = prompt
-        ..files.addAll([
+        ..files.add(
           http.MultipartFile.fromBytes(
             'image',
-            aiInputBytes,
-            filename: 'source-image.$imageExtension',
-            contentType: MediaType('image', imageSubtype),
-          ),
-          http.MultipartFile.fromBytes(
-            'mask',
-            maskBytes,
-            filename: 'selection-mask.png',
+            referenceBytes,
+            filename: 'reference.png',
             contentType: MediaType('image', 'png'),
           ),
-        ]);
+        );
       final response = await request.send().timeout(const Duration(seconds: 120));
       final result = await response.stream.toBytes();
       if (!mounted) return;
@@ -1462,15 +1469,20 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
       if (result.length > 20 * 1024 * 1024) {
         throw Exception('الصورة الناتجة أكبر من الحد المسموح به');
       }
-      final contentType = response.headers['content-type'] ?? '';
-      if (!contentType.toLowerCase().startsWith('image/png')) {
-        throw Exception('الخادم يجب أن يعيد صورة PNG مباشرة');
-      }
-      const pngSignature = <int>[137, 80, 78, 71, 13, 10, 26, 10];
-      if (result.length < pngSignature.length ||
-          !List<int>.generate(pngSignature.length, (index) => result[index])
-              .every((byte) => byte == pngSignature[byte])) {
-        throw Exception('الخادم أعاد ملفًا ليس صورة PNG صالحة');
+      final contentType = (response.headers['content-type'] ?? '').toLowerCase();
+      final isPng = contentType.startsWith('image/png') &&
+          result.length >= 8 &&
+          const <int>[137, 80, 78, 71, 13, 10, 26, 10]
+              .asMap()
+              .entries
+              .every((entry) => result[entry.key] == entry.value);
+      final isJpeg = contentType.startsWith('image/jpeg') &&
+          result.length >= 3 &&
+          result[0] == 0xff &&
+          result[1] == 0xd8 &&
+          result[2] == 0xff;
+      if (!isPng && !isJpeg) {
+        throw Exception('الخادم أعاد صورة بصيغة غير مدعومة أو ملفًا غير صالح');
       }
       // Undo should restore the exact flattened image sent to the AI service.
       final compositedResult = AiMaskCompositor.composite(

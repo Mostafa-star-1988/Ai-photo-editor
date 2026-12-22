@@ -220,7 +220,7 @@ app.post(
       form.append("height", String(outputHeight));
 
       const endpoint = "https://api.cloudflare.com/client/v4/accounts/" +
-        encodeURIComponent(cloudflareAccountId) + "/ai/run/" + encodeURIComponent(cloudflareImageModel);
+        encodeURIComponent(cloudflareAccountId) + "/ai/run/" + cloudflareImageModel;
       const upstream = await fetch(endpoint, {
         method: "POST",
         headers: { Authorization: "Bearer " + cloudflareApiToken },

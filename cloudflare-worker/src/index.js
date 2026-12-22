@@ -139,7 +139,6 @@ async function editImage(request, env, userId) {
   }
 
   const source = PNG.sync.read(imageData);
-  const selection = PNG.sync.read(maskData);
   const maxSide = 511;
   const scale = Math.min(1, maxSide / Math.max(source.width, source.height));
   const modelWidth = Math.max(1, Math.round(source.width * scale));
@@ -196,18 +195,14 @@ async function editImage(request, env, userId) {
     source.height
   );
 
-  // The app's mask uses transparent pixels for the editable area.
-  // Blend generated pixels only where mask alpha is transparent.
-  for (let i = 0; i < source.data.length; i += 4) {
-    const editable = 1 - (selection.data[i + 3] / 255);
-    if (editable <= 0) continue;
-    source.data[i] = Math.round(source.data[i] * (1 - editable) + generatedAtSource[i] * editable);
-    source.data[i + 1] = Math.round(source.data[i + 1] * (1 - editable) + generatedAtSource[i + 1] * editable);
-    source.data[i + 2] = Math.round(source.data[i + 2] * (1 - editable) + generatedAtSource[i + 2] * editable);
-    source.data[i + 3] = 255;
-  }
-
-  const finalPng = PNG.sync.write(source);
+  // Return the generated image at the source dimensions. The Flutter app's
+  // AiMaskCompositor applies the transparent selection mask locally; doing
+  // the blend here as well would apply soft mask edges twice.
+  const finalPng = PNG.sync.write({
+    width: source.width,
+    height: source.height,
+    data: generatedAtSource
+  });
   return new Response(finalPng, {
     status: 200,
     headers: {

@@ -13,18 +13,18 @@ services:
         value: "8080"
       - key: TRUST_PROXY_HOPS
         value: "1"
-      - key: OPENAI_API_KEY
+      - key: CLOUDFLARE_ACCOUNT_ID
         sync: false
+      - key: CLOUDFLARE_API_TOKEN
+        sync: false
+      - key: CLOUDFLARE_IMAGE_MODEL
+        value: "@cf/black-forest-labs/flux-2-klein-4b"
       - key: AUTH_ISSUER
         sync: false
       - key: AUTH_AUDIENCE
         sync: false
       - key: AUTH_JWKS_URL
         sync: false
-      - key: OPENAI_IMAGE_MODEL
-        value: gpt-image-1.5
-      - key: OPENAI_IMAGE_QUALITY
-        value: high
       - key: AI_RATE_LIMIT
         value: "5"
       - key: AI_RATE_WINDOW_MS

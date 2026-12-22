@@ -1,9 +1,7 @@
-import { Buffer } from "node:buffer";
-import { PNG } from "pngjs";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 
 const MODEL = "@cf/black-forest-labs/flux-2-klein-4b";
-const MAX_PIXELS = 3_000_000;
+const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
 const PNG_SIGNATURE = [137, 80, 78, 71, 13, 10, 26, 10];
 let cachedJwksUrl = "";
 let cachedJwks;
@@ -17,21 +15,6 @@ function json(data, status = 200) {
       "X-Content-Type-Options": "nosniff"
     }
   });
-}
-
-function hasPngSignature(bytes) {
-  return bytes.length >= 33 && PNG_SIGNATURE.every((value, index) => bytes[index] === value);
-}
-
-function pngInfo(bytes) {
-  if (!hasPngSignature(bytes)) return null;
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  if (view.getUint32(8) !== 13) return null;
-  const width = view.getUint32(16);
-  const height = view.getUint32(20);
-  const colorType = bytes[25];
-  if (!width || !height) return null;
-  return { width, height, hasAlpha: colorType === 4 || colorType === 6 };
 }
 
 function getJwks(url) {
@@ -67,25 +50,20 @@ async function authenticate(request, env) {
   }
 }
 
-function resizeRgba(source, sourceWidth, sourceHeight, targetWidth, targetHeight) {
-  const output = Buffer.alloc(targetWidth * targetHeight * 4);
-  for (let y = 0; y < targetHeight; y++) {
-    const sourceY = Math.min(sourceHeight - 1, Math.floor(y * sourceHeight / targetHeight));
-    for (let x = 0; x < targetWidth; x++) {
-      const sourceX = Math.min(sourceWidth - 1, Math.floor(x * sourceWidth / targetWidth));
-      const from = (sourceY * sourceWidth + sourceX) * 4;
-      const to = (y * targetWidth + x) * 4;
-      output[to] = source[from];
-      output[to + 1] = source[from + 1];
-      output[to + 2] = source[from + 2];
-      output[to + 3] = source[from + 3];
-    }
+function decodeBase64Image(value) {
+  if (typeof value !== "string" || value.length < 16 || value.length > 28 * 1024 * 1024) {
+    return null;
   }
-  return output;
-}
-
-function roundedModelDimension(value) {
-  return Math.max(256, Math.min(1920, Math.round(value / 64) * 64));
+  try {
+    const binary = atob(value);
+    if (binary.length < 33 || binary.length > 20 * 1024 * 1024) return null;
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    if (!PNG_SIGNATURE.every((byte, index) => bytes[index] === byte)) return null;
+    return bytes;
+  } catch {
+    return null;
+  }
 }
 
 async function editImage(request, env, userId) {
@@ -98,72 +76,42 @@ async function editImage(request, env, userId) {
     return json({ error: "A multipart image-edit request is required." }, 400);
   }
   const contentLength = Number(request.headers.get("Content-Length") || "0");
-  if (contentLength > 54 * 1024 * 1024) {
+  if (contentLength > 10 * 1024 * 1024) {
     return json({ error: "The request is too large." }, 413);
   }
 
   const incoming = await request.formData();
   const prompt = String(incoming.get("prompt") || "").trim();
   const image = incoming.get("image");
-  const mask = incoming.get("mask");
 
   if (!prompt || prompt.length > 2000) {
     return json({ error: "Prompt is required and must be at most 2000 characters." }, 400);
   }
-  if (!(image instanceof File) || !(mask instanceof File)) {
-    return json({ error: "Both an image and a selection mask are required." }, 400);
+  if (!(image instanceof File) || image.type !== "image/png") {
+    return json({ error: "A resized PNG reference image is required." }, 415);
   }
-  if (image.type !== "image/png" || mask.type !== "image/png") {
-    return json({ error: "The source image and selection mask must be PNG files." }, 415);
-  }
-  if (image.size > 50 * 1024 * 1024 || mask.size >= 4 * 1024 * 1024) {
-    return json({ error: "The uploaded image or mask is too large." }, 413);
+  if (image.size < 33 || image.size > MAX_IMAGE_BYTES) {
+    return json({ error: "The reference image is empty or too large." }, 413);
   }
 
-  const [imageBytes, maskBytes] = await Promise.all([
-    image.arrayBuffer(),
-    mask.arrayBuffer()
-  ]);
-  const imageData = Buffer.from(imageBytes);
-  const maskData = Buffer.from(maskBytes);
-  const sourceInfo = pngInfo(imageData);
-  const maskInfo = pngInfo(maskData);
-
-  if (!sourceInfo || !maskInfo || !maskInfo.hasAlpha ||
-      sourceInfo.width !== maskInfo.width ||
-      sourceInfo.height !== maskInfo.height ||
-      sourceInfo.width * sourceInfo.height > MAX_PIXELS) {
-    return json({
-      error: "The transparent PNG mask must match the source image dimensions. Images are limited to 3 megapixels."
-    }, 400);
+  const imageBytes = new Uint8Array(await image.slice(0, 8).arrayBuffer());
+  if (!PNG_SIGNATURE.every((byte, index) => imageBytes[index] === byte)) {
+    return json({ error: "The reference image is not a valid PNG." }, 415);
   }
-
-  const source = PNG.sync.read(imageData);
-  const maxSide = 511;
-  const scale = Math.min(1, maxSide / Math.max(source.width, source.height));
-  const modelWidth = Math.max(1, Math.round(source.width * scale));
-  const modelHeight = Math.max(1, Math.round(source.height * scale));
-  const modelPixels = resizeRgba(source.data, source.width, source.height, modelWidth, modelHeight);
-  const modelPng = PNG.sync.write({
-    width: modelWidth,
-    height: modelHeight,
-    data: modelPixels
-  });
 
   const instructions = [
     "Edit the supplied reference image according to the user's request.",
     "Understand Arabic, Egyptian colloquial Arabic, Modern Standard Arabic, and English.",
     "Preserve the original subject, recognizable identity, composition, pose, and important details unless the user explicitly requests a change.",
     "Create a coherent, polished result with natural lighting, textures, perspective, and edges.",
-    "Do not add unrelated objects or change parts of the scene without a reason in the user's request.",
-    "The server composites the generated result only inside the transparent editable area of the user's selection mask."
+    "Do not add unrelated objects or change parts of the scene without a reason in the user's request."
   ].join(" ");
 
   const modelForm = new FormData();
   modelForm.append("prompt", instructions + " User request: " + prompt);
-  modelForm.append("input_image_0", new File([modelPng], "reference.png", { type: "image/png" }));
-  modelForm.append("width", String(roundedModelDimension(modelWidth)));
-  modelForm.append("height", String(roundedModelDimension(modelHeight)));
+  modelForm.append("input_image_0", image, "reference.png");
+  modelForm.append("width", "512");
+  modelForm.append("height", "512");
 
   const serializedForm = new Response(modelForm);
   const result = await env.AI.run(MODEL, {
@@ -173,43 +121,18 @@ async function editImage(request, env, userId) {
     }
   });
 
-  const encoded = result?.image;
-  if (typeof encoded !== "string" || !encoded || encoded.length > 28 * 1024 * 1024) {
-    return json({ error: "Cloudflare returned an invalid image." }, 502);
+  const generatedBytes = decodeBase64Image(result?.image);
+  if (!generatedBytes) {
+    return json({ error: "Cloudflare returned an invalid PNG image." }, 502);
   }
 
-  let generatedBytes;
-  try {
-    generatedBytes = Buffer.from(encoded, "base64");
-    if (!pngInfo(generatedBytes)) throw new Error("Generated image is not PNG");
-  } catch {
-    return json({ error: "Cloudflare returned an unsupported image format." }, 502);
-  }
-
-  const generated = PNG.sync.read(generatedBytes);
-  const generatedAtSource = resizeRgba(
-    generated.data,
-    generated.width,
-    generated.height,
-    source.width,
-    source.height
-  );
-
-  // Return the generated image at the source dimensions. The Flutter app's
-  // AiMaskCompositor applies the transparent selection mask locally; doing
-  // the blend here as well would apply soft mask edges twice.
-  const finalPng = PNG.sync.write({
-    width: source.width,
-    height: source.height,
-    data: generatedAtSource
-  });
-  return new Response(finalPng, {
+  return new Response(generatedBytes, {
     status: 200,
     headers: {
       "Content-Type": "image/png",
       "Cache-Control": "no-store",
       "X-Content-Type-Options": "nosniff",
-      "Content-Length": String(finalPng.length)
+      "Content-Length": String(generatedBytes.length)
     }
   });
 }

@@ -56,11 +56,15 @@ function decodeBase64Image(value) {
   }
   try {
     const binary = atob(value);
-    if (binary.length < 33 || binary.length > 20 * 1024 * 1024) return null;
+    if (binary.length < 16 || binary.length > 20 * 1024 * 1024) return null;
     const bytes = new Uint8Array(binary.length);
     for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-    if (!PNG_SIGNATURE.every((byte, index) => bytes[index] === byte)) return null;
-    return bytes;
+    const isPng = bytes.length >= 8 &&
+      PNG_SIGNATURE.every((byte, index) => bytes[index] === byte);
+    const isJpeg = bytes.length >= 3 &&
+      bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+    if (!isPng && !isJpeg) return null;
+    return { bytes, contentType: isPng ? "image/png" : "image/jpeg" };
   } catch {
     return null;
   }
@@ -110,8 +114,11 @@ async function editImage(request, env, userId) {
   const modelForm = new FormData();
   modelForm.append("prompt", instructions + " User request: " + prompt);
   modelForm.append("input_image_0", image, "reference.png");
-  modelForm.append("width", "512");
-  modelForm.append("height", "512");
+  // Preserve the reference image aspect ratio while requesting a larger result.
+  const referenceWidth = 512;
+  const referenceHeight = 512;
+  modelForm.append("width", String(referenceWidth));
+  modelForm.append("height", String(referenceHeight));
 
   const serializedForm = new Response(modelForm);
   const result = await env.AI.run(MODEL, {
@@ -121,18 +128,18 @@ async function editImage(request, env, userId) {
     }
   });
 
-  const generatedBytes = decodeBase64Image(result?.image);
-  if (!generatedBytes) {
-    return json({ error: "Cloudflare returned an invalid PNG image." }, 502);
+  const generated = decodeBase64Image(result?.image);
+  if (!generated) {
+    return json({ error: "Cloudflare returned an unsupported image format." }, 502);
   }
 
-  return new Response(generatedBytes, {
+  return new Response(generated.bytes, {
     status: 200,
     headers: {
-      "Content-Type": "image/png",
+      "Content-Type": generated.contentType,
       "Cache-Control": "no-store",
       "X-Content-Type-Options": "nosniff",
-      "Content-Length": String(generatedBytes.length)
+      "Content-Length": String(generated.bytes.length)
     }
   });
 }

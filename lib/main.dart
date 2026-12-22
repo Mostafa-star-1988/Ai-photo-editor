@@ -146,7 +146,7 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
   static const _surface = Color(0xFF201D2B);
   static const _aiBackendUrl = String.fromEnvironment(
     'AI_BACKEND_URL',
-    defaultValue: 'https://ai-photo-editor-api.p27cjt27s5.workers.dev/image-edit',
+    defaultValue: '',
   );
 
   final _picker = ImagePicker();
@@ -981,7 +981,11 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
 
   Future<void> _runAiCommand({bool selectRegion = false}) async {
     final prompt = _promptController.text.trim();
-    if (prompt.isEmpty || _busy) return;
+    if (_busy) return;
+    if (prompt.isEmpty) {
+      _message('اكتب وصف التعديل أولًا، مثل: غيّر الخلفية إلى شاطئ وقت الغروب.');
+      return;
+    }
     final normalized = prompt.toLowerCase();
 
     if (_hasAny(normalized, ['اختار صورة', 'اختر صورة', 'افتح الصور', 'صورة جديدة', 'gallery'])) {
@@ -1011,10 +1015,16 @@ class _HomeEditorScreenState extends State<HomeEditorScreen> {
     if (await _applyLocalImageCommand(normalized)) {
       return;
     }
-    if (_aiBackendUrl.isEmpty) {
+    final configuredEndpoint = Uri.tryParse(_aiBackendUrl.trim());
+    if (_aiBackendUrl.trim().isEmpty ||
+        configuredEndpoint == null ||
+        configuredEndpoint.scheme != 'https' ||
+        configuredEndpoint.host.isEmpty ||
+        !configuredEndpoint.path.endsWith('/image-edit')) {
       _message(
-        'تنفيذ تعديل AI يحتاج ربط خادم آمن. لا تضع مفتاح API داخل التطبيق. '
-        'الأوامر المحلية مثل فتح المحرر والقوالب والحفظ تعمل بالفعل.',
+        'خدمة AI غير متصلة بالخادم بعد. يلزم نشر خادم AI وضبط '
+        'AI_BACKEND_URL بعنوان HTTPS ينتهي بـ /image-edit في إعدادات البناء. '
+        'لن يعمل الوصف قبل اكتمال هذا الربط.',
       );
       return;
     }

@@ -50,6 +50,23 @@ async function authenticate(request, env) {
   }
 }
 
+function getPngDimensions(bytes) {
+  if (bytes.length < 24 ||
+      !PNG_SIGNATURE.every((byte, index) => bytes[index] === byte)) {
+    return null;
+  }
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (view.getUint32(8) !== 13) return null;
+  const width = view.getUint32(16);
+  const height = view.getUint32(20);
+  if (!width || !height || width >= 512 || height >= 512) return null;
+  return { width, height };
+}
+
+function modelDimension(value) {
+  return Math.max(256, Math.min(1920, Math.round(value / 64) * 64));
+}
+
 function decodeBase64Image(value) {
   if (typeof value !== "string" || value.length < 16 || value.length > 28 * 1024 * 1024) {
     return null;
@@ -98,9 +115,12 @@ async function editImage(request, env, userId) {
     return json({ error: "The reference image is empty or too large." }, 413);
   }
 
-  const imageBytes = new Uint8Array(await image.slice(0, 8).arrayBuffer());
-  if (!PNG_SIGNATURE.every((byte, index) => imageBytes[index] === byte)) {
-    return json({ error: "The reference image is not a valid PNG." }, 415);
+  const imageBytes = new Uint8Array(await image.arrayBuffer());
+  const imageDimensions = getPngDimensions(imageBytes);
+  if (!imageDimensions) {
+    return json({
+      error: "The reference PNG must be valid and both dimensions must be smaller than 512 pixels."
+    }, 415);
   }
 
   const instructions = [
@@ -114,11 +134,15 @@ async function editImage(request, env, userId) {
   const modelForm = new FormData();
   modelForm.append("prompt", instructions + " User request: " + prompt);
   modelForm.append("input_image_0", image, "reference.png");
-  // Preserve the reference image aspect ratio while requesting a larger result.
-  const referenceWidth = 512;
-  const referenceHeight = 512;
-  modelForm.append("width", String(referenceWidth));
-  modelForm.append("height", String(referenceHeight));
+  // Keep the generated canvas close to the original reference aspect ratio.
+  const outputScale = Math.min(
+    2,
+    1024 / Math.max(imageDimensions.width, imageDimensions.height)
+  );
+  const outputWidth = modelDimension(imageDimensions.width * outputScale);
+  const outputHeight = modelDimension(imageDimensions.height * outputScale);
+  modelForm.append("width", String(outputWidth));
+  modelForm.append("height", String(outputHeight));
 
   const serializedForm = new Response(modelForm);
   const result = await env.AI.run(MODEL, {

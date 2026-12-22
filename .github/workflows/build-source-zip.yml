@@ -1,0 +1,39 @@
+name: Build Project ZIP
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: Package source code
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Create ZIP archive
+        run: |
+          zip -r ai-photo-editor-source.zip . \
+            -x ".git/*" \
+               ".github/*" \
+               ".dart_tool/*" \
+               "build/*" \
+               "*/build/*" \
+               "*/.gradle/*" \
+               "*/Pods/*" \
+               "*/.DS_Store"
+
+      - name: Upload ZIP artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ai-photo-editor-source
+          path: ai-photo-editor-source.zip
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
